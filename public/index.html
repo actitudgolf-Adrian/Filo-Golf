@@ -1099,7 +1099,11 @@ function TiroGreenDetalle({t,i,updTiro,updTiroObj,tirosG,upd,lightMode,username,
   }
   return(
     <div style={{marginTop:"8px"}}>
-      <button onClick={()=>setOpenDet(o=>!o)} style={{
+      <button onClick={e=>{
+        const sy=window.scrollY;
+        setOpenDet(o=>!o);
+        requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:sy,behavior:"instant"})));
+      }} style={{
         background:L?"#e8e0d0":"#1c1810",color:L?"#5a3010":"#b09050",
         border:`1px solid ${L?"#c8a84c":"#5a4a20"}`,
         borderRadius:"6px",padding:"7px 12px",fontSize:"12px",cursor:"pointer",width:"100%",textAlign:"left",
