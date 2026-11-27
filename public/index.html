@@ -950,9 +950,9 @@ function GreenZoneSelector({value,onChange,multi=false,maxSel=4,lightMode=false,
   }
 
   const grid=[
-    ["CL","CC","CD"],
-    ["ML","CTR","MD"],
     ["LL","LC","LD"],
+    ["ML","CTR","MD"],
+    ["CL","CC","CD"],
   ];
 
   const extSel=selected.filter(s=>CHIP_ZONES.includes(s)||BUNKER_ZONES.includes(s));
@@ -1732,33 +1732,41 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
     if(!ultimo) return "";
     const zt=ultimo.zonaTerm;
     if(!zt) return "";
-    if(zt==="elegida"){
-      const ze=(ultimo.zonaEleg||"").toLowerCase();
-      if(ze.includes("rough")) return ze.includes("der")?"roughDer":"roughIzq";
-      if(ze.includes("cross")||ze.includes("búnker")||ze.includes("bunker")) return "crossBunker";
-      if(ze.includes("fairway")||ze.includes("f.")){
-        if(ze.includes("der")) return "fairwayDer";
-        if(ze.includes("izq")) return "fairwayIzq";
+    // Mapeo de texto de zona a valor de supGreen
+    function zonaTextoASupGreen(ze){
+      const z=(ze||"").toLowerCase();
+      if(z.includes("rough")){
+        if(z.includes("der")) return "roughDer";
+        if(z.includes("izq")) return "roughIzq";
+        return "roughDer"; // default rough
+      }
+      if(z.includes("cross")||z.includes("búnker")||z.includes("bunker")) return "crossBunker";
+      if(z.includes("búnker frontal")||z.includes("bunker frontal")) return "bunker";
+      if(z.includes("fairway")||z.includes("f. centro")||z.includes("f.centro")){
+        if(z.includes("der")||z.includes("derecha")) return "fairwayDer";
+        if(z.includes("izq")||z.includes("izquierda")) return "fairwayIzq";
+        return "fairwayCentro";
+      }
+      if(z.startsWith("f. ")||z.startsWith("f.")){
+        if(z.includes("der")||z.includes("derecha")) return "fairwayDer";
+        if(z.includes("izq")||z.includes("izquierda")) return "fairwayIzq";
         return "fairwayCentro";
       }
       return "fairwayCentro"; // default
     }
+    if(zt==="elegida"){
+      return zonaTextoASupGreen(ultimo.zonaEleg||"");
+    }
     if(zt==="errada"){
       const ze=ultimo.zonaErradaFinal||(ultimo.zonaErrada||[])[0]||"";
-      const z=ze.toLowerCase();
-      if(z.includes("rough")) return "rough";
-      if(z.includes("cross")||z.includes("búnker")||z.includes("bunker")) return "crossBunker";
-      return "fairway";
+      return zonaTextoASupGreen(ze);
     }
     if(zt==="noDeseada"){
-      const cp=ultimo.ndConPen||"";
-      if(cp.includes("agua")||cp.toLowerCase().includes("agua")) return "agua";
+      const cp=Array.isArray(ultimo.ndConPen)?(ultimo.ndConPen||[]).join(" "):(ultimo.ndConPen||"");
+      if(cp.toLowerCase().includes("agua")) return "agua";
       if(cp) return "otro"; // penalidad → otro (drop)
       const arrSP=Array.isArray(ultimo.ndSinPen)?ultimo.ndSinPen:(ultimo.ndSinPen?[ultimo.ndSinPen]:[]);
-      const sp=(arrSP[0]||"").toLowerCase();
-      if(sp.includes("rough")) return "rough";
-      if(sp.includes("cross")) return "crossBunker";
-      return "fairway";
+      return zonaTextoASupGreen((arrSP[0]||""));
     }
     return "";
   }
@@ -2003,8 +2011,20 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
           upd("tirosAvance",nt);
           // Recalcular superficie sugerida para tiro al green cuando cambia algo relevante
           const camposRel=["zonaTerm","zonaEleg","zonaErradaFinal","zonaErrada","ndConPen","ndSinPen"];
-          if(camposRel.includes(k)){
-            // Calcular nueva sup sugerida con los avances actualizados
+          // Recalc sup sugerida para tiro al green cuando cambia algo relevante
+          const camposRelSup=["zonaTerm","zonaEleg","zonaErradaFinal","zonaErrada","ndConPen","ndSinPen"];
+          if(camposRelSup.includes(k)){
+            function zTextoASup(ze){
+              const z=(ze||"").toLowerCase();
+              if(z.includes("rough")){return z.includes("der")?"roughDer":"roughIzq";}
+              if(z.includes("cross")||z.includes("búnker")||z.includes("bunker")) return "crossBunker";
+              if(z.includes("fairway")||z.startsWith("f. ")||z.startsWith("f.")){
+                if(z.includes("der")||z.includes("derecha")) return "fairwayDer";
+                if(z.includes("izq")||z.includes("izquierda")) return "fairwayIzq";
+                return "fairwayCentro";
+              }
+              return "fairwayCentro";
+            }
             const tirosActual=[...nt];
             let ultimoConZona=null;
             for(let idx=tirosActual.length-1;idx>=0;idx--){
@@ -2013,31 +2033,16 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
             let nuevaSup="";
             if(ultimoConZona){
               const zt=ultimoConZona.zonaTerm;
-              if(zt==="elegida"){
-                const ze=(ultimoConZona.zonaEleg||"").toLowerCase();
-                if(ze.includes("rough")) nuevaSup=ze.includes("der")?"roughDer":"roughIzq";
-                else if(ze.includes("cross")||ze.includes("búnker")||ze.includes("bunker")) nuevaSup="crossBunker";
-                else if(ze.includes("der")) nuevaSup="fairwayDer";
-                else if(ze.includes("izq")) nuevaSup="fairwayIzq";
-                else nuevaSup="fairwayCentro";
-              } else if(zt==="errada"){
-                const ze=(ultimoConZona.zonaErradaFinal||(ultimoConZona.zonaErrada||[])[0]||"").toLowerCase();
-                if(ze.includes("rough")) nuevaSup=ze.includes("der")?"roughDer":"roughIzq";
-                else if(ze.includes("cross")||ze.includes("búnker")||ze.includes("bunker")) nuevaSup="crossBunker";
-                else nuevaSup="fairwayCentro";
-              } else if(zt==="noDeseada"){
-                const cp=(ultimoConZona.ndConPen||"").toLowerCase();
-                if(cp.includes("agua")) nuevaSup="agua";
+              if(zt==="elegida") nuevaSup=zTextoASup(ultimoConZona.zonaEleg||"");
+              else if(zt==="errada") nuevaSup=zTextoASup(ultimoConZona.zonaErradaFinal||(ultimoConZona.zonaErrada||[])[0]||"");
+              else if(zt==="noDeseada"){
+                const cp=Array.isArray(ultimoConZona.ndConPen)?(ultimoConZona.ndConPen||[]).join(" "):(ultimoConZona.ndConPen||"");
+                if(cp.toLowerCase().includes("agua")) nuevaSup="agua";
                 else if(cp) nuevaSup="otro";
-                else {
-                  const sp=((Array.isArray(ultimoConZona.ndSinPen)?ultimoConZona.ndSinPen:[ultimoConZona.ndSinPen||""])[0]||"").toLowerCase();
-                  if(sp.includes("rough")) nuevaSup="rough";
-                  else if(sp.includes("cross")) nuevaSup="crossBunker";
-                  else nuevaSup="fairwayCentro";
-                }
+                else nuevaSup=zTextoASup((Array.isArray(ultimoConZona.ndSinPen)?ultimoConZona.ndSinPen:[ultimoConZona.ndSinPen||""])[0]||"");
               }
             }
-            // Actualizar tiro al green [0] solo si su supGreen actual = supGreenSugerida guardada (no fue editada a mano)
+            // Actualizar tiro al green [0] solo si no fue editado manualmente
             const tirosG=d.tirosGreen||[];
             if(tirosG.length>0&&nuevaSup){
               const tG0=tirosG[0];
@@ -2110,14 +2115,41 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
                               ))}
                             </div>
                           </>
-                        ):(
-                          <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
-                            {SUPERF_AVANCE.map(s=>(
-                              <button key={s} style={{...HL.btn(sup===s?"p":"g"),padding:"8px 10px",fontSize:"12px",flex:1,border:!sup?"1px solid #cf4040":undefined}} onClick={()=>updTiroA(i,"superficie",s)}>{SUPERF_LABEL[s]}</button>
-                            ))}
-                            <button style={{...HL.btn(sup==="otro"?"p":"g"),padding:"8px 10px",fontSize:"12px"}} onClick={()=>updTiroA(i,"superficie",sup==="otro"?"":"otro")}>Otro</button>
-                          </div>
-                        )}
+                        ):(()=>{
+                          const cambiarSup=t.supCambiada||false;
+                          if(!cambiarSup&&sup){
+                            // Mostrar solo la superficie pre-llenada con opción de cambiar
+                            return(
+                              <div style={{display:"flex",alignItems:"center",gap:"8px",flexWrap:"wrap"}}>
+                                <span style={{
+                                  background:`linear-gradient(135deg,${gold},#a8822a)`,
+                                  color:"#1a1612",fontWeight:"bold",borderRadius:"6px",
+                                  padding:"8px 14px",fontSize:"12px"
+                                }}>{SUPERF_LABEL[sup]||sup}</span>
+                                <button style={{
+                                  background:"transparent",border:`1px solid ${L?"#c8a84c":"#5a4a20"}`,
+                                  borderRadius:"6px",padding:"7px 12px",fontSize:"11px",cursor:"pointer",
+                                  color:L?"#7a5010":"#b09050"
+                                }} onClick={()=>updTiroA(i,"supCambiada",true)}>✏️ Cambiar superficie</button>
+                              </div>
+                            );
+                          }
+                          // Mostrar todos los botones para elegir (modo cambio)
+                          return(
+                            <div>
+                              {sup&&<div style={{fontSize:"11px",color:L?"#7a5010":"#9a8040",marginBottom:"6px"}}>Superficie actual: <strong style={{color:gold}}>{SUPERF_LABEL[sup]||sup}</strong> — elegí la correcta:</div>}
+                              <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+                                {SUPERF_AVANCE.map(s=>(
+                                  <button key={s} style={{...HL.btn(sup===s?"p":"g"),padding:"8px 10px",fontSize:"12px",flex:1,border:!sup?"1px solid #cf4040":undefined}} onClick={()=>{
+                                    updTiroA(i,"superficie",s);
+                                    updTiroA(i,"supCambiada",false);
+                                  }}>{SUPERF_LABEL[s]}</button>
+                                ))}
+                                <button style={{...HL.btn(sup==="otro"?"p":"g"),padding:"8px 10px",fontSize:"12px"}} onClick={()=>{updTiroA(i,"superficie",sup==="otro"?"":"otro");updTiroA(i,"supCambiada",false);}}>Otro</button>
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </div>
                       );
                     })()}
@@ -6350,3 +6382,4 @@ ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
 </script>
 </body>
 </html>
+
