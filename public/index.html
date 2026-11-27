@@ -918,14 +918,22 @@ function Auth({onLogin}){
 //   LL=Largo Izq, LC=Largo Centro, LD=Largo Der
 const ZONE_KEYS=["CL","CC","CD","ML","CTR","MD","LL","LC","LD"];
 const ZONE_LABELS={CL:"C.Izq",CC:"Corto",CD:"C.Der",ML:"M.Izq",CTR:"Centro",MD:"M.Der",LL:"L.Izq",LC:"Largo",LD:"L.Der"};
+const ZONE_LABELS_PIN={...ZONE_LABELS,CTR:"Bandera"};
+// Opciones extendidas chip/búnker para zona errada/no deseada
+const CHIP_ZONES=["Chip frontal","Chip fondo","Chip lateral izq","Chip lateral der"];
+const BUNKER_ZONES=["Búnker frontal","Búnker fondo","Búnker lateral izq","Búnker lateral der"];
+function toggleArr(arr,val,max){const a=arr||[];return a.includes(val)?a.filter(x=>x!==val):(a.length<max?[...a,val]:a);}
 
-function GreenZoneSelector({value,onChange,multi=false,maxSel=4,lightMode=false,label="",size="md"}){
+// GreenZoneSelector con soporte para zonas extendidas (chip/búnker)
+// showExtended=true añade filas de chip y búnker como opciones elegibles dentro del mismo value/onChange
+// pinLabel=true muestra "Bandera" en el centro en lugar de "Centro"
+function GreenZoneSelector({value,onChange,multi=false,maxSel=4,lightMode=false,label="",size="md",showExtended=false,pinLabel=false}){
   const L=lightMode;
   const gold="#C9A84C";
   const sm=size==="sm";
   const cellSize=sm?44:52;
-  const holeSize=sm?32:38;
   const fontSize=sm?"9px":"10px";
+  const labels=pinLabel?ZONE_LABELS_PIN:ZONE_LABELS;
 
   const selected=multi?(Array.isArray(value)?value:[]):(value?[value]:[]);
 
@@ -947,6 +955,8 @@ function GreenZoneSelector({value,onChange,multi=false,maxSel=4,lightMode=false,
     ["LL","LC","LD"],
   ];
 
+  const extSel=selected.filter(s=>CHIP_ZONES.includes(s)||BUNKER_ZONES.includes(s));
+
   return(
     <div style={{marginBottom:"8px"}}>
       {label&&<div style={{fontSize:"11px",color:L?"#7a5010":"#b09050",letterSpacing:"1px",textTransform:"uppercase",marginBottom:"6px"}}>{label}{multi&&maxSel>1&&<span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}> (hasta {maxSel})</span>}</div>}
@@ -954,11 +964,6 @@ function GreenZoneSelector({value,onChange,multi=false,maxSel=4,lightMode=false,
         {grid.map((row,ri)=>(
           <div key={ri} style={{display:"flex",gap:"4px",marginBottom:ri<2?"4px":"0"}}>
             {row.map(z=>{
-              if(z==="CTR_DISABLED_NEVER") return(
-                <div key="hole" style={{width:cellSize,height:cellSize,display:"flex",alignItems:"center",justifyContent:"center",flexDirection:"column"}}>
-                  <div style={{width:holeSize,height:holeSize,borderRadius:"50%",background:L?"#c8b880":"#5a4a20",border:`2px solid ${gold}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:sm?"16px":"20px"}}>⛳</div>
-                </div>
-              );
               const sel=selected.includes(z);
               return(
                 <button key={z} onClick={()=>toggle(z)} style={{
@@ -970,16 +975,46 @@ function GreenZoneSelector({value,onChange,multi=false,maxSel=4,lightMode=false,
                   gap:"2px",transition:"all 0.15s",
                   opacity:(!sel&&multi&&selected.length>=maxSel)?0.4:1,
                 }}>
-                  <span style={{fontSize,color:sel?"#1a1612":L?"#5a3010":"#b09050",fontWeight:sel?"bold":"normal",lineHeight:1,textAlign:"center",letterSpacing:"0px"}}>{ZONE_LABELS[z]}</span>
+                  <span style={{fontSize,color:sel?"#1a1612":L?"#5a3010":"#b09050",fontWeight:sel?"bold":"normal",lineHeight:1,textAlign:"center",letterSpacing:"0px"}}>{labels[z]}</span>
                 </button>
               );
             })}
           </div>
         ))}
       </div>
+      {showExtended&&(
+        <div style={{marginTop:"8px"}}>
+          <div style={{fontSize:"10px",color:L?"#7a5010":"#9a8040",letterSpacing:"0.5px",marginBottom:"4px"}}>🟡 Zona chip</div>
+          <div style={{display:"flex",gap:"4px",flexWrap:"wrap",marginBottom:"6px"}}>
+            {CHIP_ZONES.map(z=>{
+              const sel=selected.includes(z);
+              return <button key={z} onClick={()=>toggle(z)} style={{
+                background:sel?`linear-gradient(135deg,${gold},#a8822a)`:L?"#f5f0e8":"#2a2318",
+                border:`2px solid ${sel?gold:L?"#c8a84c":"#5a4a20"}`,
+                borderRadius:"6px",cursor:"pointer",padding:"6px 8px",fontSize:"11px",
+                color:sel?"#1a1612":L?"#5a3010":"#b09050",fontWeight:sel?"bold":"normal",
+                opacity:(!sel&&multi&&selected.length>=maxSel)?0.4:1,
+              }}>{z}</button>;
+            })}
+          </div>
+          <div style={{fontSize:"10px",color:L?"#7a5010":"#9a8040",letterSpacing:"0.5px",marginBottom:"4px"}}>🟤 Zona búnker</div>
+          <div style={{display:"flex",gap:"4px",flexWrap:"wrap"}}>
+            {BUNKER_ZONES.map(z=>{
+              const sel=selected.includes(z);
+              return <button key={z} onClick={()=>toggle(z)} style={{
+                background:sel?`linear-gradient(135deg,${gold},#a8822a)`:L?"#f5f0e8":"#2a2318",
+                border:`2px solid ${sel?gold:L?"#c8a84c":"#5a4a20"}`,
+                borderRadius:"6px",cursor:"pointer",padding:"6px 8px",fontSize:"11px",
+                color:sel?"#1a1612":L?"#5a3010":"#b09050",fontWeight:sel?"bold":"normal",
+                opacity:(!sel&&multi&&selected.length>=maxSel)?0.4:1,
+              }}>{z}</button>;
+            })}
+          </div>
+        </div>
+      )}
       {multi&&selected.length>0&&(
         <div style={{marginTop:"4px",fontSize:"10px",color:L?"#7a5010":"#9a7840"}}>
-          Seleccionado: {selected.map(z=>ZONE_LABELS[z]).join(", ")}
+          {selected.map(z=>labels[z]||z).join(", ")}
         </div>
       )}
     </div>
@@ -1047,7 +1082,7 @@ function BagSelector({value,onChange,username,lightMode,label="Palo elegido"}){
   );
 }
 // ─── TiroGreenDetalle ─────────────────────────────────────────────
-function TiroGreenDetalle({t,i,updTiro,lightMode,username}){
+function TiroGreenDetalle({t,i,updTiro,updTiroObj,tirosG,upd,lightMode,username,supSugerida}){
   const L=lightMode||false;
   const [openDet,setOpenDet]=useState(false);
   const HL={
@@ -1076,14 +1111,45 @@ function TiroGreenDetalle({t,i,updTiro,lightMode,username}){
       {openDet&&(
         <div style={{background:L?"#ede8dc":"#0f0e0b",border:`1px solid ${L?"#c8a84c":"#3a2e10"}`,borderRadius:"0 0 6px 6px",padding:"10px",marginTop:"-1px"}}>
           <div style={{marginBottom:"8px"}}>
-            <label style={HL.lbl}>Superficie</label>
-            <div style={{display:"flex",gap:"6px"}}>
-              {["fairway","rough"].map(s=>(
-                <button key={s} style={{...HL.btn(t.supGreen===s?"p":"g"),flex:1,padding:"8px",fontSize:"12px"}} onClick={()=>updTiro(i,"supGreen",t.supGreen===s?"":s)}>{s==="fairway"?"Fairway":"Rough"}</button>
-              ))}
-            </div>
+            {(()=>{
+              // Si el jugador no tocó manualmente la superficie, usar la sugerida del último avance
+              const supEfectiva=t.supGreenManual?t.supGreen:(supSugerida||t.supGreen||"");
+              const SUP_LABELS=[["fairwayCentro","Fairway centro"],["fairwayDer","Fairway der"],["fairwayIzq","Fairway izq"],["roughDer","Rough der"],["roughIzq","Rough izq"],["agua","Trampa de agua"],["crossBunker","Cross búnker"],["bunker","Búnker"],["otro","Otro"]];
+              return(<>
+                <label style={HL.lbl}>
+                  Superficie
+                  {supEfectiva&&!t.supGreenManual&&<span style={{color:L?"#5a7a30":"#8aaa50",fontWeight:"normal",fontSize:"11px",marginLeft:"6px",textTransform:"none",letterSpacing:"0"}}>📍 desde tiro anterior</span>}
+                  {t.supGreenManual&&<span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal",fontSize:"11px",marginLeft:"6px",textTransform:"none",letterSpacing:"0"}}>✏️ editada</span>}
+                </label>
+                <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+                  {SUP_LABELS.map(([val,lbl])=>(
+                    <button key={val} style={{...HL.btn(supEfectiva===val?"p":"g"),padding:"7px 9px",fontSize:"12px"}} onClick={()=>{
+                      const nuevo=supEfectiva===val?"":val;
+                      updTiroObj(i,{supGreen:nuevo,supGreenManual:!!nuevo});
+                    }}>{lbl}</button>
+                  ))}
+                </div>
+              </>);
+            })()}
           </div>
-          {t.supGreen==="fairway"&&(
+          {t.supGreen==="bunker"&&(
+            <div style={{background:L?"#e8e0d0":"#141008",border:`1px solid ${L?"#c8a84c":"#5a3a10"}`,borderRadius:"6px",padding:"8px",marginBottom:"8px"}}>
+              <div style={{marginBottom:"6px"}}>
+                <label style={HL.lbl}>Asiento de pelota</label>
+                <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+                  {["Normal","Enterrada","Mucha arena suelta","Húmedo","Otro"].map(a=>{
+                    const sel=t.asientoGBunker===a;
+                    return <button key={a} style={{...HL.btn(sel?"p":"g"),padding:"6px 9px",fontSize:"11px"}} onClick={()=>updTiro(i,"asientoGBunker",t.asientoGBunker===a?"":a)}>{a}</button>;
+                  })}
+                </div>
+              </div>
+              <div>
+                <label style={HL.lbl}>Altura de pared (yds)</label>
+                <input style={{...HL.inp,fontSize:"13px"}} type="number" min="0" step="0.1" placeholder="0.0" value={t.altParedGBunker||""} onChange={e=>updTiro(i,"altParedGBunker",e.target.value)}/>
+              </div>
+            </div>
+          )}
+          {(t.supGreen==="fairwayCentro"||t.supGreen==="fairwayDer"||t.supGreen==="fairwayIzq")&&(
             <div style={{marginBottom:"8px"}}>
               <label style={HL.lbl}>Asiento <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(hasta 3)</span></label>
               <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
@@ -1091,7 +1157,7 @@ function TiroGreenDetalle({t,i,updTiro,lightMode,username}){
               </div>
             </div>
           )}
-          {t.supGreen==="rough"&&(
+          {(t.supGreen==="roughDer"||t.supGreen==="roughIzq")&&(
             <div style={{marginBottom:"8px"}}>
               <label style={HL.lbl}>Asiento rough <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(hasta 3)</span></label>
               <div style={{display:"flex",gap:"5px",flexWrap:"wrap",marginBottom:"5px"}}>
@@ -1106,36 +1172,463 @@ function TiroGreenDetalle({t,i,updTiro,lightMode,username}){
             <GreenZoneSelector label="Zona elegida" value={t.zonaElegG||null} onChange={v=>updTiro(i,"zonaElegG",v)} multi={false} lightMode={L} size="sm"/>
           </div>
           <div style={{marginBottom:"8px"}}>
-            <GreenZoneSelector label="Zona de errada deseada" value={t.zonaErradaG||[]} onChange={v=>updTiro(i,"zonaErradaG",v)} multi={true} maxSel={4} lightMode={L} size="sm"/>
+            <GreenZoneSelector label="Zona de errada deseada" value={t.zonaErradaG||[]} onChange={v=>updTiro(i,"zonaErradaG",v)} multi={true} maxSel={4} lightMode={L} size="sm" showExtended={true}/>
           </div>
           <div style={{marginBottom:"8px"}}>
             <label style={HL.lbl}>Zona donde terminó</label>
             <div style={{display:"flex",flexDirection:"column",gap:"5px"}}>
               {[["elegida","✓ Zona elegida"],["errada","✓ Zona de errada deseada"],["noDeseada","✗ Zona no deseada"]].map(([opt,lbl])=>(
-                <button key={opt} style={{...HL.btn(t.zonaTermG===opt?"p":"g"),padding:"8px",fontSize:"12px",textAlign:"left",border:t.zonaTermG===opt?`2px solid ${gold}`:undefined}} onClick={()=>updTiro(i,"zonaTermG",t.zonaTermG===opt?"":opt)}>{lbl}</button>
+                <React.Fragment key={opt}>
+                  <button style={{...HL.btn(t.zonaTermG===opt?"p":"g"),padding:"8px",fontSize:"12px",textAlign:"left",border:t.zonaTermG===opt?`2px solid ${gold}`:undefined}} onClick={()=>updTiro(i,"zonaTermG",t.zonaTermG===opt?"":opt)}>{lbl}</button>
+                  {opt==="errada"&&t.zonaTermG==="errada"&&(()=>{
+                    const zonas=t.zonaErradaG||[];
+                    if(zonas.length===0) return(
+                      <div style={{fontSize:"11px",color:"#cf4040",padding:"7px",border:"1px solid #cf4040",borderRadius:"6px",background:L?"#fff0f0":"#200808"}}>
+                        ⛔ No elegiste zonas de errada deseada — subí y completalas primero
+                      </div>
+                    );
+                    return(
+                      <div style={{paddingLeft:"10px",borderLeft:`3px solid ${gold}`}}>
+                        <label style={{...HL.lbl,fontSize:"10px"}}>¿Cuál zona de errada quedó?</label>
+                        <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+                          {zonas.map(z=>(
+                            <button key={z} style={{...HL.btn(t.zonaErradaFinalG===z?"p":"g"),padding:"6px 9px",fontSize:"11px"}} onClick={()=>updTiro(i,"zonaErradaFinalG",t.zonaErradaFinalG===z?"":z)}>{ZONE_LABELS[z]||z}</button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                  {opt==="noDeseada"&&t.zonaTermG==="noDeseada"&&(()=>{
+                    const zonas=t.zonaErradaG||[];
+                    return(
+                      <div style={{background:L?"#ede8dc":"#0f0d0a",border:`1px solid ${L?"#e09040":"#6a3010"}`,borderRadius:"6px",padding:"8px"}}>
+                        <div style={{fontSize:"10px",color:"#e09040",letterSpacing:"1px",marginBottom:"6px"}}>⚠ ZONA NO DESEADA</div>
+                        {zonas.length>0&&(
+                          <div style={{marginBottom:"8px"}}>
+                            <label style={{...HL.lbl,fontSize:"10px"}}>¿Cayó en alguna zona de errada elegida?</label>
+                            <div style={{display:"flex",gap:"5px",flexWrap:"wrap",marginBottom:"6px"}}>
+                              {zonas.map(z=>(
+                                <button key={z} style={{...HL.btn(t.zonaErradaFinalG===z?"p":"g"),padding:"6px 9px",fontSize:"11px"}} onClick={()=>updTiro(i,"zonaErradaFinalG",t.zonaErradaFinalG===z?"":z)}>{ZONE_LABELS[z]||z}</button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        <div style={{marginBottom:"6px"}}>
+                          <GreenZoneSelector label="¿Dónde terminó exactamente?" value={t.ndDondeG||null} onChange={v=>updTiro(i,"ndDondeG",v)} multi={false} lightMode={L} size="sm" showExtended={true}/>
+                        </div>
+                        <label style={HL.lbl}>Tipo de golpe</label>
+                        <div style={{display:"flex",gap:"6px"}}>
+                          {["Pesado","Filaso","Otro"].map(g=>(
+                            <button key={g} style={{...HL.btn(t.tipoGolpeG===g?"p":"g"),flex:1,padding:"8px",fontSize:"12px"}} onClick={()=>updTiro(i,"tipoGolpeG",t.tipoGolpeG===g?"":g)}>{g}</button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </React.Fragment>
               ))}
             </div>
           </div>
-          {t.zonaTermG==="noDeseada"&&(
-            <div style={{background:L?"#ede8dc":"#0f0d0a",border:`1px solid ${L?"#e09040":"#6a3010"}`,borderRadius:"6px",padding:"8px",marginBottom:"8px"}}>
-              <div style={{fontSize:"10px",color:"#e09040",letterSpacing:"1px",marginBottom:"6px"}}>⚠ ZONA NO DESEADA</div>
-              <div style={{marginBottom:"6px"}}>
-                <GreenZoneSelector label="¿Dónde terminó?" value={t.ndDondeG||null} onChange={v=>updTiro(i,"ndDondeG",v)} multi={false} lightMode={L} size="sm"/>
-              </div>
-              <label style={HL.lbl}>Tipo de golpe</label>
-              <div style={{display:"flex",gap:"6px"}}>
-                {["Pesado","Filaso","Otro"].map(g=>(
-                  <button key={g} style={{...HL.btn(t.tipoGolpeG===g?"p":"g"),flex:1,padding:"8px",fontSize:"12px"}} onClick={()=>updTiro(i,"tipoGolpeG",t.tipoGolpeG===g?"":g)}>{g}</button>
-                ))}
-              </div>
-            </div>
-          )}
           <div>
             <label style={HL.lbl}>Nota mental (opcional)</label>
             <input style={{...HL.inp,fontSize:"12px"}} type="text" placeholder="Lo que pensaste..." value={t.notaG||""} onChange={e=>updTiro(i,"notaG",e.target.value)}/>
           </div>
         </div>
       )}
+    </div>
+  );
+}
+// ─── ChipDetalle ─────────────────────────────────────────────────
+function ChipDetalle({t,i,updChip,lightMode,username,frenchPreload}){
+  const L=lightMode||false;
+  const [openDet,setOpenDet]=useState(false);
+  const HL={
+    inp:{background:L?"#fff9f0":"#2a2318",border:`2px solid ${L?"#c8a84c":"#7a6030"}`,borderRadius:"4px",color:L?"#1a1200":"#f5ead0",padding:"9px 11px",fontSize:"14px",width:"100%",boxSizing:"border-box",outline:"none"},
+    lbl:{fontSize:"11px",color:L?"#7a5010":"#b09050",letterSpacing:"1px",textTransform:"uppercase",display:"block",marginBottom:"4px"},
+    btn:v=>({background:v==="p"?`linear-gradient(135deg,${gold},#a8822a)`:v==="d"?L?"#ffdddd":"#5a1a1a":L?"#e8e0d0":"#2d2720",color:v==="p"?"#1a1612":v==="d"?L?"#c02020":"#f5ead0":L?"#5a3010":"#f5ead0",border:v==="g"?`1px solid ${L?"#c8a84c":"#7a6030"}`:"none",borderRadius:"4px",padding:"9px 15px",fontSize:"13px",cursor:"pointer",fontWeight:"bold"}),
+  };
+  const ASIENTO_CHIP=["Hundida en pasto","Bien asentada","Colgada","Pasto a favor","Pasto en contra","Pasto neutro","Divot"];
+  const FRENCH_POS=["Frontal","Lateral izq","Lateral der","Trasero"];
+  const FRENCH_PASTO=["Normal","A favor","En contra","Sin pasto"];
+  const ZONA_ND_CHIP=["Corto","Largo","Búnker","Agua","OB","Injugable"];
+  // Selección única para asiento
+  function setAsiento(val){updChip(i,"asientoC",(t.asientoC||""===val)?"":val);}
+  // French precargado si viene de zona errada del tiro al green
+  const frenchActual=t.frenchPos||(frenchPreload&&!t.frenchPos?frenchPreload:"");
+  const hasData=t.paloC||t.frenchPos||t.distGreenC||t.distBanderaC||t.zonaElegC;
+  return(
+    <div style={{marginTop:"8px"}}>
+      <button onClick={()=>setOpenDet(o=>!o)} style={{
+        background:L?"#e8e0d0":"#1c1810",color:L?"#5a3010":"#b09050",
+        border:`1px solid ${hasData?gold:L?"#c8a84c":"#5a4a20"}`,
+        borderRadius:"6px",padding:"7px 12px",fontSize:"12px",cursor:"pointer",width:"100%",textAlign:"left",
+        display:"flex",justifyContent:"space-between",alignItems:"center"
+      }}>
+        <span>🟡 Detalle chip {i+1} {t.frenchPos&&<span style={{color:gold}}>· {t.frenchPos}</span>}</span>
+        <span>{openDet?"▲":"▼"}</span>
+      </button>
+      {openDet&&(
+        <div style={{background:L?"#ede8dc":"#0f0e0b",border:`1px solid ${L?"#c8a84c":"#3a2e10"}`,borderRadius:"0 0 6px 6px",padding:"10px",marginTop:"-1px"}}>
+          {/* Palo */}
+          <BagSelector value={t.paloC||null} onChange={v=>updChip(i,"paloC",v||"")} username={username} lightMode={L} label="Palo"/>
+          {/* French posición — precargado desde tiro al green si existe, modificable */}
+          <div style={{marginBottom:"8px"}}>
+            <label style={HL.lbl}>French — posición {frenchPreload&&!t.frenchPos&&<span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(del tiro al green)</span>}</label>
+            <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+              {FRENCH_POS.map(p=>{
+                const efectivo=t.frenchPos||frenchPreload||"";
+                const sel=efectivo===p;
+                return <button key={p} style={{...HL.btn(sel?"p":"g"),padding:"7px 10px",fontSize:"12px"}} onClick={()=>updChip(i,"frenchPos",t.frenchPos===p?"":p)}>{p}</button>;
+              })}
+            </div>
+          </div>
+          {/* French — pasto */}
+          <div style={{marginBottom:"8px"}}>
+            <label style={HL.lbl}>French — pasto</label>
+            <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+              {FRENCH_PASTO.map(p=>{const sel=(t.frenchPasto||"")===p;return <button key={p} style={{...HL.btn(sel?"p":"g"),padding:"7px 10px",fontSize:"12px"}} onClick={()=>updChip(i,"frenchPasto",sel?"":p)}>{p}</button>;})}
+            </div>
+          </div>
+          {/* Asiento — selección única */}
+          <div style={{marginBottom:"8px"}}>
+            <label style={HL.lbl}>Asiento</label>
+            <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+              {ASIENTO_CHIP.map(a=>{const sel=(t.asientoC||"")===a;return <button key={a} style={{...HL.btn(sel?"p":"g"),padding:"6px 8px",fontSize:"11px"}} onClick={()=>updChip(i,"asientoC",sel?"":a)}>{a}</button>;})}
+            </div>
+          </div>
+          {/* Distancias */}
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"8px",marginBottom:"8px"}}>
+            <div>
+              <label style={HL.lbl}>Dist inicio green (yds)</label>
+              <input style={{...HL.inp,fontSize:"15px",padding:"10px",textAlign:"center"}} type="number" min="0" max="99" placeholder="—" value={t.distGreenC||""} onChange={e=>updChip(i,"distGreenC",e.target.value)}/>
+            </div>
+            <div>
+              <label style={HL.lbl}>Dist a bandera (yds)</label>
+              <input style={{...HL.inp,fontSize:"15px",padding:"10px",textAlign:"center"}} type="number" min="0" max="99" placeholder="—" value={t.distBanderaC||""} onChange={e=>updChip(i,"distBanderaC",e.target.value)}/>
+            </div>
+          </div>
+          {/* Zona elegida / errada / terminó */}
+          <div style={{marginBottom:"8px"}}>
+            <GreenZoneSelector label="Zona elegida" value={t.zonaElegC||null} onChange={v=>updChip(i,"zonaElegC",v)} multi={false} lightMode={L} size="sm" pinLabel={true}/>
+          </div>
+          <div style={{marginBottom:"8px"}}>
+            <GreenZoneSelector label="Zona de errada deseada" value={t.zonaErradaC||[]} onChange={v=>updChip(i,"zonaErradaC",v)} multi={true} maxSel={4} lightMode={L} size="sm" pinLabel={true}/>
+          </div>
+          <div style={{marginBottom:"8px"}}>
+            <label style={HL.lbl}>Zona donde terminó</label>
+            <div style={{display:"flex",flexDirection:"column",gap:"5px"}}>
+              {[["elegida","✓ Zona elegida"],["errada","✓ Zona de errada deseada"],["noDeseada","✗ Zona no deseada"]].map(([opt,lbl])=>(
+                <button key={opt} style={{...HL.btn(t.zonaTermC===opt?"p":"g"),padding:"8px",fontSize:"12px",textAlign:"left",border:t.zonaTermC===opt?`2px solid ${gold}`:undefined}} onClick={()=>updChip(i,"zonaTermC",t.zonaTermC===opt?"":opt)}>{lbl}</button>
+              ))}
+            </div>
+          </div>
+          {t.zonaTermC==="noDeseada"&&(
+            <div style={{background:L?"#ede8dc":"#0f0d0a",border:`1px solid ${L?"#e09040":"#6a3010"}`,borderRadius:"6px",padding:"8px",marginBottom:"8px"}}>
+              <div style={{fontSize:"10px",color:"#e09040",letterSpacing:"1px",marginBottom:"6px"}}>⚠ ZONA NO DESEADA</div>
+              <div style={{marginBottom:"6px"}}>
+                <GreenZoneSelector label="¿Dónde terminó?" value={t.ndDondeGridC||[]} onChange={v=>updChip(i,"ndDondeGridC",v)} multi={true} maxSel={2} lightMode={L} size="sm" pinLabel={true}/>
+              </div>
+              <div style={{marginBottom:"6px"}}>
+                <label style={HL.lbl}>Lugar fuera del green</label>
+                <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+                  {ZONA_ND_CHIP.map(z=>{const sel=(t.ndDondeC||"")===z;return <button key={z} style={{...HL.btn(sel?"p":"g"),padding:"7px 9px",fontSize:"12px"}} onClick={()=>updChip(i,"ndDondeC",sel?"":z)}>{z}</button>;})}
+                </div>
+              </div>
+              <label style={HL.lbl}>Tipo de golpe</label>
+              <div style={{display:"flex",gap:"6px"}}>
+                {["Pesado","Filaso","Otro"].map(g=>(
+                  <button key={g} style={{...HL.btn(t.tipoGolpeC===g?"p":"g"),flex:1,padding:"8px",fontSize:"12px"}} onClick={()=>updChip(i,"tipoGolpeC",t.tipoGolpeC===g?"":g)}>{g}</button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div>
+            <label style={HL.lbl}>Nota mental (opcional)</label>
+            <input style={{...HL.inp,fontSize:"12px"}} type="text" placeholder="Lo que pensaste..." value={t.notaC||""} onChange={e=>updChip(i,"notaC",e.target.value)}/>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── BunkerDetalle ───────────────────────────────────────────────
+function BunkerDetalle({t,i,updBunker,lightMode,username}){
+  const L=lightMode||false;
+  const [openDet,setOpenDet]=useState(false);
+  const HL={
+    inp:{background:L?"#fff9f0":"#2a2318",border:`2px solid ${L?"#c8a84c":"#7a6030"}`,borderRadius:"4px",color:L?"#1a1200":"#f5ead0",padding:"9px 11px",fontSize:"14px",width:"100%",boxSizing:"border-box",outline:"none"},
+    lbl:{fontSize:"11px",color:L?"#7a5010":"#b09050",letterSpacing:"1px",textTransform:"uppercase",display:"block",marginBottom:"4px"},
+    btn:v=>({background:v==="p"?`linear-gradient(135deg,${gold},#a8822a)`:v==="d"?L?"#ffdddd":"#5a1a1a":L?"#e8e0d0":"#2d2720",color:v==="p"?"#1a1612":v==="d"?L?"#c02020":"#f5ead0":L?"#5a3010":"#f5ead0",border:v==="g"?`1px solid ${L?"#c8a84c":"#7a6030"}`:"none",borderRadius:"4px",padding:"9px 15px",fontSize:"13px",cursor:"pointer",fontWeight:"bold"}),
+  };
+  const ASIENTO_BNK=["Normal","Enterrada","Mucha arena suelta","Duro y seco","Húmedo","Otro"];
+  const ZONA_ND_BNK=["Zona chip","Corto","Largo","Búnker","Agua","OB","Injugable"];
+  function togAsiento(val){
+    const cur=t.asientoB||[];
+    updBunker(i,"asientoB",cur.includes(val)?cur.filter(x=>x!==val):[...cur,val].slice(0,2));
+  }
+  const hasData=t.paloB||t.asientoB?.length||t.altPared||t.distGreenB||t.distBanderaB;
+  return(
+    <div style={{marginTop:"8px"}}>
+      <button onClick={()=>setOpenDet(o=>!o)} style={{
+        background:L?"#e8e0d0":"#1c1810",color:L?"#5a3010":"#b09050",
+        border:`1px solid ${hasData?gold:L?"#c8a84c":"#5a4a20"}`,
+        borderRadius:"6px",padding:"7px 12px",fontSize:"12px",cursor:"pointer",width:"100%",textAlign:"left",
+        display:"flex",justifyContent:"space-between",alignItems:"center"
+      }}>
+        <span>🟤 Detalle búnker {i+1} {t.asientoB?.length?<span style={{color:gold}}>· {t.asientoB[0]}</span>:null}</span>
+        <span>{openDet?"▲":"▼"}</span>
+      </button>
+      {openDet&&(
+        <div style={{background:L?"#ede8dc":"#0f0e0b",border:`1px solid ${L?"#c8a84c":"#3a2e10"}`,borderRadius:"0 0 6px 6px",padding:"10px",marginTop:"-1px"}}>
+          {/* Palo */}
+          <BagSelector value={t.paloB||null} onChange={v=>updBunker(i,"paloB",v||"")} username={username} lightMode={L} label="Palo"/>
+          {/* Asiento */}
+          <div style={{marginBottom:"8px"}}>
+            <label style={HL.lbl}>Asiento <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(hasta 2)</span></label>
+            <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+              {ASIENTO_BNK.map(a=>{const sel=(t.asientoB||[]).includes(a);return <button key={a} style={{...HL.btn(sel?"p":"g"),padding:"6px 8px",fontSize:"11px",opacity:(!sel&&(t.asientoB||[]).length>=2)?0.4:1}} onClick={()=>togAsiento(a)}>{a}</button>;})}
+            </div>
+          </div>
+          {/* Altura pared + distancias */}
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"8px",marginBottom:"8px"}}>
+            <div>
+              <label style={HL.lbl}>Altura pared (yds)</label>
+              <input style={{...HL.inp,fontSize:"15px",padding:"10px",textAlign:"center"}} type="number" min="0" max="9" step="0.1" placeholder="0.0" value={t.altPared||""} onChange={e=>updBunker(i,"altPared",e.target.value)}/>
+            </div>
+            <div>
+              <label style={HL.lbl}>Dist al borde (yds)</label>
+              <input style={{...HL.inp,fontSize:"15px",padding:"10px",textAlign:"center"}} type="number" min="0" max="99" placeholder="—" value={t.distBordeB||""} onChange={e=>updBunker(i,"distBordeB",e.target.value)}/>
+            </div>
+          </div>
+          <div style={{marginBottom:"8px"}}>
+            <label style={HL.lbl}>Dist a bandera (yds)</label>
+            <input style={{...HL.inp,fontSize:"15px",padding:"10px",textAlign:"center"}} type="number" min="0" max="99" placeholder="—" value={t.distBanderaB||""} onChange={e=>updBunker(i,"distBanderaB",e.target.value)}/>
+          </div>
+          {/* Zona elegida / errada / terminó */}
+          <div style={{marginBottom:"8px"}}>
+            <GreenZoneSelector label="Zona elegida" value={t.zonaElegB||null} onChange={v=>updBunker(i,"zonaElegB",v)} multi={false} lightMode={L} size="sm" pinLabel={true}/>
+          </div>
+          <div style={{marginBottom:"8px"}}>
+            <GreenZoneSelector label="Zona de errada deseada" value={t.zonaErradaB||[]} onChange={v=>updBunker(i,"zonaErradaB",v)} multi={true} maxSel={4} lightMode={L} size="sm" pinLabel={true}/>
+          </div>
+          <div style={{marginBottom:"8px"}}>
+            <label style={HL.lbl}>Zona donde terminó</label>
+            <div style={{display:"flex",flexDirection:"column",gap:"5px"}}>
+              {[["elegida","✓ Zona elegida"],["errada","✓ Zona de errada deseada"],["noDeseada","✗ Zona no deseada"]].map(([opt,lbl])=>(
+                <button key={opt} style={{...HL.btn(t.zonaTermB===opt?"p":"g"),padding:"8px",fontSize:"12px",textAlign:"left",border:t.zonaTermB===opt?`2px solid ${gold}`:undefined}} onClick={()=>updBunker(i,"zonaTermB",t.zonaTermB===opt?"":opt)}>{lbl}</button>
+              ))}
+            </div>
+          </div>
+          {t.zonaTermB==="noDeseada"&&(
+            <div style={{background:L?"#ede8dc":"#0f0d0a",border:`1px solid ${L?"#e09040":"#6a3010"}`,borderRadius:"6px",padding:"8px",marginBottom:"8px"}}>
+              <div style={{fontSize:"10px",color:"#e09040",letterSpacing:"1px",marginBottom:"6px"}}>⚠ ZONA NO DESEADA</div>
+              <div style={{marginBottom:"6px"}}>
+                <GreenZoneSelector label="¿Dónde terminó?" value={t.ndDondeGridB||[]} onChange={v=>updBunker(i,"ndDondeGridB",v)} multi={true} maxSel={2} lightMode={L} size="sm" pinLabel={true}/>
+              </div>
+              <div style={{marginBottom:"6px"}}>
+                <label style={HL.lbl}>Lugar fuera del green</label>
+                <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+                  {ZONA_ND_BNK.map(z=>{const sel=(t.ndDondeB||"")===z;return <button key={z} style={{...HL.btn(sel?"p":"g"),padding:"7px 9px",fontSize:"12px"}} onClick={()=>updBunker(i,"ndDondeB",sel?"":z)}>{z}</button>;})}
+                </div>
+              </div>
+              {t.ndDondeB==="Zona chip"&&(
+                <div style={{fontSize:"11px",color:L?"#b06020":"#e09040",background:L?"#fff8e0":"#1a1200",border:`1px solid ${L?"#e0a060":"#6a4020"}`,borderRadius:"4px",padding:"5px 8px",marginBottom:"6px"}}>
+                  🟡 Quedaste en zona chip — acordate de registrar el chip
+                </div>
+              )}
+              <label style={HL.lbl}>Tipo de golpe</label>
+              <div style={{display:"flex",gap:"6px"}}>
+                {["Pesado","Filaso","Otro"].map(g=>(
+                  <button key={g} style={{...HL.btn(t.tipoGolpeB===g?"p":"g"),flex:1,padding:"8px",fontSize:"12px"}} onClick={()=>updBunker(i,"tipoGolpeB",t.tipoGolpeB===g?"":g)}>{g}</button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div>
+            <label style={HL.lbl}>Nota mental (opcional)</label>
+            <input style={{...HL.inp,fontSize:"12px"}} type="text" placeholder="Lo que pensaste..." value={t.notaB||""} onChange={e=>updBunker(i,"notaB",e.target.value)}/>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+// ─────────────────────────────────────────────────────────────────
+// GreenDiagram — SVG interactivo del green con 7 zonas
+// Layout:
+//   [LargaIzq] [LargaCentro] [LargaDer]
+//   [  Izq   ] [   🏳️ Hoyo  ] [  Der   ]
+//   [CortaIzq] [CortaCentro] [CortaDer]
+// selected: array de ids seleccionados (1 o max según maxSel)
+// onToggle(id): callback
+function GreenDiagram({selected,onToggle,readonly,lightMode,gold,maxSel=1,size=160}){
+  const L=lightMode;
+  const gc=L?"#4a9a4a":"#2a6a2a"; // green color
+  const gcSel=gold;
+  const gcHover=L?"#3a8a3a":"#3a8a3a";
+  const strokeC=L?"#2a6a2a":"#7aaa7a";
+  const textC=L?"#0a2a0a":"#c0e8c0";
+  const textSel=L?"#1a1200":"#1a1200";
+  const W=size, H=size;
+  // 3x3 grid cells, center is the hole
+  const cw=W/3, ch=H/3;
+  const ZONES=[
+    {id:"largaIzq",  col:0,row:0,label:"Larga\nIzq"},
+    {id:"largaCen",  col:1,row:0,label:"Larga"},
+    {id:"largaDer",  col:2,row:0,label:"Larga\nDer"},
+    {id:"izq",       col:0,row:1,label:"Izq"},
+    {id:"hole",      col:1,row:1,label:"🏳️",isHole:true},
+    {id:"der",       col:2,row:1,label:"Der"},
+    {id:"cortaIzq",  col:0,row:2,label:"Corta\nIzq"},
+    {id:"cortaCen",  col:1,row:2,label:"Corta"},
+    {id:"cortaDer",  col:2,row:2,label:"Corta\nDer"},
+  ];
+  function handleClick(z){
+    if(readonly||z.isHole)return;
+    onToggle(z.id);
+  }
+  return(
+    <svg width={W} height={H} style={{display:"block",borderRadius:"8px",overflow:"hidden",border:`2px solid ${strokeC}`,cursor:readonly?"default":"pointer"}}>
+      {/* Green background ellipse */}
+      <ellipse cx={W/2} cy={H/2} rx={W/2-2} ry={H/2-2} fill={gc}/>
+      {/* Zone cells */}
+      {ZONES.map(z=>{
+        const x=z.col*cw, y=z.row*ch;
+        const sel=selected&&selected.includes(z.id);
+        const isHole=z.isHole;
+        const fill=isHole?(L?"#2a6a2a":"#1a4a1a"):sel?gcSel:gc;
+        const lines=z.label.split("\n");
+        return(
+          <g key={z.id} onClick={()=>handleClick(z)} style={{cursor:isHole||readonly?"default":"pointer"}}>
+            {/* Cell background — only show border lines, not rect fill (green shows through) */}
+            {sel&&<rect x={x+1} y={y+1} width={cw-2} height={ch-2} fill={gcSel} rx="3" opacity="0.85"/>}
+            {/* Grid lines */}
+            {z.col>0&&<line x1={x} y1={y+4} x2={x} y2={y+ch-4} stroke={strokeC} strokeWidth="0.8" opacity="0.6"/>}
+            {z.row>0&&<line x1={x+4} y1={y} x2={x+cw-4} y2={y} stroke={strokeC} strokeWidth="0.8" opacity="0.6"/>}
+            {/* Hole: flag */}
+            {isHole&&(
+              <>
+                <circle cx={x+cw/2} cy={y+ch/2} r={Math.min(cw,ch)*0.38} fill={L?"#2a6a2a":"#163a16"} stroke={strokeC} strokeWidth="1.2"/>
+                <line x1={x+cw/2} y1={y+ch/2+Math.min(cw,ch)*0.28} x2={x+cw/2} y2={y+ch/2-Math.min(cw,ch)*0.28} stroke={L?"#f5ead0":"#f5ead0"} strokeWidth="1.5"/>
+                <polygon points={`${x+cw/2},${y+ch/2-Math.min(cw,ch)*0.28} ${x+cw/2+Math.min(cw,ch)*0.18},${y+ch/2-Math.min(cw,ch)*0.14} ${x+cw/2},${y+ch/2}`} fill={gold}/>
+                <circle cx={x+cw/2} cy={y+ch/2+Math.min(cw,ch)*0.22} r={Math.min(cw,ch)*0.06} fill={L?"#c0e0c0":"#a0c8a0"}/>
+              </>
+            )}
+            {/* Label text */}
+            {!isHole&&lines.map((line,li)=>(
+              <text key={li} x={x+cw/2} y={y+ch/2+(li-(lines.length-1)/2)*12} textAnchor="middle" dominantBaseline="middle" fontSize={lines.length>1?"9":"10"} fontWeight={sel?"bold":"normal"} fill={sel?textSel:textC}>{line}</text>
+            ))}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────
+// PuttDiagram — zona deseada + zona error deseada + detalle por putt
+// Estructura de puttsDetalle (array, 1 entry por hoyo para las zonas globales + 1 por putt):
+//   [0] = {zonaDeseada, zonaErrorDeseada:[...max4]}   ← configuración del hoyo
+//   [i] = {dist, zonaQuedo:[...max2]}                  ← putt i (1-indexed por display, 0-indexed aquí)
+function PuttDiagram({putts,puttsDetalle,onChange,readonly,lightMode,gold,HL,smInp}){
+  const L=lightMode;
+  const n=Math.min(parseInt(putts)||0,8);
+  const pd=puttsDetalle||[];
+  const strokeC=L?"#2a6a2a":"#7aaa7a";
+
+  // pd[0] = configuración del hoyo (zonas deseadas)
+  // pd[1..n] = datos por putt (dist + zonaQuedo)
+  function updHoyo(field,val){
+    const arr=[...pd];
+    if(!arr[0])arr[0]={};
+    arr[0]={...arr[0],[field]:val};
+    onChange(arr);
+  }
+  function updPutt(puttIdx,field,val){
+    // puttIdx: 1-based (putt 1 = arr[1])
+    const arr=[...pd];
+    while(arr.length<=puttIdx)arr.push({});
+    if(!arr[puttIdx])arr[puttIdx]={};
+    arr[puttIdx]={...arr[puttIdx],[field]:val};
+    onChange(arr);
+  }
+  function toggleZonaDeseada(id){
+    const cur=(pd[0]&&pd[0].zonaDeseada)||null;
+    updHoyo("zonaDeseada",cur===id?null:id);
+  }
+  function toggleZonaError(id){
+    const cur=(pd[0]&&pd[0].zonaErrorDeseada)||[];
+    let next;
+    if(cur.includes(id)) next=cur.filter(x=>x!==id);
+    else if(cur.length<4) next=[...cur,id];
+    else next=[...cur.slice(1),id];
+    updHoyo("zonaErrorDeseada",next);
+  }
+  function toggleZonaQuedo(puttIdx,id){
+    const cur=(pd[puttIdx]&&pd[puttIdx].zonaQuedo)||[];
+    let next;
+    if(cur.includes(id)) next=cur.filter(x=>x!==id);
+    else if(cur.length<2) next=[...cur,id];
+    else next=[cur[1],id];
+    updPutt(puttIdx,"zonaQuedo",next);
+  }
+
+  const zonaDeseada=(pd[0]&&pd[0].zonaDeseada)||null;
+  const zonaErrorDeseada=(pd[0]&&pd[0].zonaErrorDeseada)||[];
+
+  return(
+    <div style={{marginBottom:"14px",background:L?"#e8f0e8":"#0d150d",border:`1px solid ${strokeC}`,borderRadius:"8px",padding:"12px"}}>
+
+      {/* ── ZONA DESEADA (1 selección) ── */}
+      <div style={{marginBottom:"12px"}}>
+        <label style={{...HL.lbl,color:L?"#3a6a3a":"#7aaa7a"}}>Zona deseada</label>
+        <div style={{display:"flex",justifyContent:"center"}}>
+          <GreenDiagram selected={zonaDeseada?[zonaDeseada]:[]} onToggle={readonly?()=>{}:toggleZonaDeseada} readonly={readonly} lightMode={L} gold={gold} maxSel={1} size={162}/>
+        </div>
+      </div>
+
+      {/* ── ZONA DE ERROR DESEADA (hasta 4 selecciones) ── */}
+      <div style={{marginBottom:"12px",paddingTop:"10px",borderTop:`1px solid ${strokeC}`}}>
+        <label style={{...HL.lbl,color:L?"#3a6a3a":"#7aaa7a"}}>Zona de error deseada <span style={{opacity:0.7,textTransform:"none",letterSpacing:0}}>(hasta 4)</span></label>
+        <div style={{display:"flex",justifyContent:"center"}}>
+          <GreenDiagram selected={zonaErrorDeseada} onToggle={readonly?()=>{}:toggleZonaError} readonly={readonly} lightMode={L} gold={gold} maxSel={4} size={162}/>
+        </div>
+      </div>
+
+      {/* ── DETALLE POR PUTT ── */}
+      {Array.from({length:n},(_,i)=>{
+        const puttNum=i+1; // display 1-based
+        const puttData=pd[puttNum]||{};
+        const dist=puttData.dist||"";
+        const zonaQuedo=puttData.zonaQuedo||[];
+        const isLast=i===n-1;
+        return(
+          <div key={i} style={{paddingTop:"10px",borderTop:`1px solid ${strokeC}`,marginTop:"4px"}}>
+            <div style={{display:"flex",alignItems:"center",gap:"8px",marginBottom:"6px"}}>
+              <span style={{color:gold,fontSize:"12px",fontWeight:"bold",minWidth:"52px"}}>Putt {puttNum}</span>
+              <div style={{flex:1}}>
+                <input
+                  style={{...smInp,...HL.inp,fontSize:"15px",padding:"8px",textAlign:"center",width:"100%"}}
+                  type="number" min="0" max="99" placeholder="dist (yds)"
+                  value={dist}
+                  disabled={readonly}
+                  onChange={e=>updPutt(puttNum,"dist",e.target.value)}
+                />
+              </div>
+            </div>
+            {!isLast&&(
+              <div>
+                <label style={{...HL.lbl,color:L?"#3a6a3a":"#7aaa7a",marginBottom:"4px"}}>Dónde quedó <span style={{opacity:0.7,textTransform:"none",letterSpacing:0}}>(máx 2)</span></label>
+                <div style={{display:"flex",justifyContent:"center"}}>
+                  <GreenDiagram selected={zonaQuedo} onToggle={readonly?()=>{}:id=>toggleZonaQuedo(puttNum,id)} readonly={readonly} lightMode={L} gold={gold} maxSel={2} size={162}/>
+                </div>
+              </div>
+            )}
+            {isLast&&<div style={{textAlign:"center",fontSize:"11px",color:L?"#3a6a3a":"#7aaa7a",fontStyle:"italic",paddingBottom:"4px"}}>✓ Entró</div>}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -1146,10 +1639,34 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
   const [recStatus,setRecStatus]=useState("idle");
   const [openTA,setOpenTA]=useState(false);
   const [openTG,setOpenTG]=useState(false);
+  const [openChip,setOpenChip]=useState(false);
+  const [openBunker,setOpenBunker]=useState(false);
   const L=lightMode||false;
   const d=data||{shots:"",putts:"",chips:0,bunker:0,tirosGreen:[],par:"",dist:"",hcpIdx:"",distPutt1:"",salida:"",zones:{},note:""};
   const upd=(k,v)=>onChange({...d,[k]:v});
   const updZ=(z,v)=>onChange({...d,zones:{...d.zones,[z]:v}});
+  // Chip helpers
+  const chipsDetalle=d.chipsDetalle||[];
+  function addChip(){const next=[...chipsDetalle,{}];onChange({...d,chipsDetalle:next,chips:next.length});}
+  function removeChip(idx){const next=chipsDetalle.filter((_,j)=>j!==idx);onChange({...d,chipsDetalle:next,chips:next.length});}
+  function updChip(idx,k,v){onChange({...d,chipsDetalle:chipsDetalle.map((c,j)=>j===idx?{...c,[k]:v}:c)});}
+  // Bunker helpers
+  const bunkersDetalle=d.bunkersDetalle||[];
+  function addBunker(){const next=[...bunkersDetalle,{}];onChange({...d,bunkersDetalle:next,bunker:next.length});}
+  function removeBunker(idx){const next=bunkersDetalle.filter((_,j)=>j!==idx);onChange({...d,bunkersDetalle:next,bunker:next.length});}
+  function updBunker(idx,k,v){onChange({...d,bunkersDetalle:bunkersDetalle.map((b,j)=>j===idx?{...b,[k]:v}:b)});}
+  // French preload: infiere posición desde zona errada/noDeseada del último tiro al green
+  const CHIP_FRENCH_MAP={"Chip frontal":"Frontal","Chip fondo":"Trasero","Chip lateral izq":"Lateral izq","Chip lateral der":"Lateral der"};
+  function getFrenchPreload(){
+    const tirosGAll=d.tirosGreen||[];
+    for(let tg of tirosGAll){
+      const todas=[...(tg.zonaErradaG||[]),tg.ndDondeGExt||""];
+      const match=todas.find(z=>CHIP_FRENCH_MAP[z]);
+      if(match)return CHIP_FRENCH_MAP[match];
+    }
+    return "";
+  }
+  const frenchPreload=getFrenchPreload();
   const HL={
     card:{background:L?"#f5f0e8":"#1c1810",border:`1px solid ${L?"#c8a84c":"#5a4a20"}`,borderRadius:"8px",padding:"16px",marginBottom:"14px"},
     inner:{background:L?"#ede8dc":"#141210",border:`1px solid ${L?"#c8a84c":"#5a4a20"}`,borderRadius:"6px",padding:"14px",marginBottom:"12px"},
@@ -1202,12 +1719,63 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
   const tirosG=d.tirosGreen||[];
   const lastTiro=tirosG[tirosG.length-1];
   const greenCerrado=lastTiro&&(lastTiro.resultado==="green"||lastTiro.resultado==="chip"||lastTiro.resultado==="bunker");
+
+  // Superficie sugerida para tiro al green: desde el último tiro de avance
+  function getSupGreenSugerida(){
+    const tirosA=d.tirosAvance||[];
+    if(tirosA.length===0) return "";
+    // Buscar el último tiro con zonaTerm definida (puede ser el tiro de salida = tiros[0])
+    let ultimo=null;
+    for(let idx=tirosA.length-1;idx>=0;idx--){
+      if(tirosA[idx].zonaTerm){ultimo=tirosA[idx];break;}
+    }
+    if(!ultimo) return "";
+    const zt=ultimo.zonaTerm;
+    if(!zt) return "";
+    if(zt==="elegida"){
+      const ze=(ultimo.zonaEleg||"").toLowerCase();
+      if(ze.includes("rough")) return ze.includes("der")?"roughDer":"roughIzq";
+      if(ze.includes("cross")||ze.includes("búnker")||ze.includes("bunker")) return "crossBunker";
+      if(ze.includes("fairway")||ze.includes("f.")){
+        if(ze.includes("der")) return "fairwayDer";
+        if(ze.includes("izq")) return "fairwayIzq";
+        return "fairwayCentro";
+      }
+      return "fairwayCentro"; // default
+    }
+    if(zt==="errada"){
+      const ze=ultimo.zonaErradaFinal||(ultimo.zonaErrada||[])[0]||"";
+      const z=ze.toLowerCase();
+      if(z.includes("rough")) return "rough";
+      if(z.includes("cross")||z.includes("búnker")||z.includes("bunker")) return "crossBunker";
+      return "fairway";
+    }
+    if(zt==="noDeseada"){
+      const cp=ultimo.ndConPen||"";
+      if(cp.includes("agua")||cp.toLowerCase().includes("agua")) return "agua";
+      if(cp) return "otro"; // penalidad → otro (drop)
+      const arrSP=Array.isArray(ultimo.ndSinPen)?ultimo.ndSinPen:(ultimo.ndSinPen?[ultimo.ndSinPen]:[]);
+      const sp=(arrSP[0]||"").toLowerCase();
+      if(sp.includes("rough")) return "rough";
+      if(sp.includes("cross")) return "crossBunker";
+      return "fairway";
+    }
+    return "";
+  }
+  const supGreenSugerida=getSupGreenSugerida();
   function addTiro(){
-    const newTiros=[...tirosG,{dist:"",palo:"",resultado:""}];
+    const sy=window.scrollY;
+    const supPre=tirosG.length===0?supGreenSugerida:"";
+    const newTiros=[...tirosG,{dist:"",palo:"",resultado:"",supGreen:supPre,supGreenSugerida:supPre}];
     upd("tirosGreen",newTiros);
+    requestAnimationFrame(()=>window.scrollTo({top:sy,behavior:"instant"}));
   }
   function updTiro(i,k,v){
     const newTiros=tirosG.map((t,idx)=>idx===i?{...t,[k]:v}:t);
+    upd("tirosGreen",newTiros);
+  }
+  function updTiroObj(i,campos){
+    const newTiros=tirosG.map((t,idx)=>idx===i?{...t,...campos}:t);
     upd("tirosGreen",newTiros);
   }
   function removeTiro(i){
@@ -1249,156 +1817,574 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
           <textarea style={{...HL.inp,minHeight:"60px",resize:"vertical"}} value={d.note||""} onChange={e=>upd("note",e.target.value)}/>
         </div>
       )}
+      {/* ── PAR / DIST / ÍNDICE + GOLPES ── */}
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:"8px",marginBottom:"12px"}}>
+        <div style={{textAlign:"center"}}>
+          <div style={{fontSize:"10px",color:L?"#7a5010":"#b09050",letterSpacing:"1px",textTransform:"uppercase",marginBottom:"4px"}}>Par <span style={{color:"#cf4040"}}>*</span></div>
+          {readonly
+            ?<div style={{fontSize:"22px",fontWeight:"bold",color:gold}}>{d.par||"—"}</div>
+            :<input style={{...bigInp,...HL.inp,fontSize:"18px",padding:"10px",textAlign:"center",fontWeight:"bold",...(!d.par?{borderColor:"#cf4040"}:{})}} type="number" min="3" max="6" placeholder="—" value={d.par||""} onChange={e=>upd("par",e.target.value)}/>
+          }
+        </div>
+        <div style={{textAlign:"center"}}>
+          <div style={{fontSize:"10px",color:L?"#7a5010":"#b09050",letterSpacing:"1px",textTransform:"uppercase",marginBottom:"4px"}}>Dist (yds) <span style={{color:"#cf4040"}}>*</span></div>
+          {readonly
+            ?<div style={{fontSize:"22px",fontWeight:"bold",color:gold}}>{d.dist||"—"}</div>
+            :<input style={{...bigInp,...HL.inp,fontSize:"18px",padding:"10px",textAlign:"center",fontWeight:"bold",...(!d.dist?{borderColor:"#cf4040"}:{})}} type="number" min="0" max="999" placeholder="—" value={d.dist||""} onChange={e=>upd("dist",e.target.value)}/>
+          }
+        </div>
+        <div style={{textAlign:"center"}}>
+          <div style={{fontSize:"10px",color:L?"#7a5010":"#b09050",letterSpacing:"1px",textTransform:"uppercase",marginBottom:"4px"}}>Índice <span style={{color:"#cf4040"}}>*</span></div>
+          {readonly
+            ?<div style={{fontSize:"22px",fontWeight:"bold",color:gold}}>{d.hcpIdx||"—"}</div>
+            :<input style={{...bigInp,...HL.inp,fontSize:"18px",padding:"10px",textAlign:"center",fontWeight:"bold",...(!d.hcpIdx?{borderColor:"#cf4040"}:{})}} type="number" min="1" max="18" placeholder="—" value={d.hcpIdx||""} onChange={e=>upd("hcpIdx",e.target.value)}/>
+          }
+        </div>
+      </div>
+      {/* ── GOLPES + PENALIDADES ── */}
+      {(()=>{
+        // Calcula penalidades automáticas desde tiros
+        const tirosA=d.tirosAvance||[];
+        const tirosG=d.tirosGreen||[];
+        let autoPen=0;
+        // Penalidades en zona no deseada de tiros de avance
+        tirosA.forEach(t=>{
+          if(["OB der","OB izq","OB largo","Pérdida"].includes(t.ndConPen))autoPen+=1;
+          if(t.ndConPen==="Trampa agua")autoPen+=1;
+          if(["Injugable der","Injugable izq","Árbol inj. der","Árbol inj. fairway","Árbol inj. izq","Arbusto inj. der","Arbusto inj. izq","Monte inj. der","Monte inj. izq"].includes(t.ndConPen))autoPen+=1;
+        });
+        // Penalidades en zona no deseada de tiros al green
+        tirosG.forEach(t=>{
+          const nd=t.ndDondeG||t.ndDondeGExt||"";
+          if(nd.includes("OB")||nd.includes("Agua")||nd.includes("Perdida")||nd.includes("agua"))autoPen+=1;
+          if(["ob","obIzq","obLargo"].includes(t.resultado))autoPen+=1;
+          if(t.resultado==="injugable")autoPen+=1;
+        });
+        const manualPen=parseInt(d.penalties)||0;
+        const penTotal=manualPen; // jugador confirma/corrige manualmente
+        // Total calculado por la app
+        const nTirosA=tirosA.length||0;
+        const nTirosG=tirosG.length||0;
+        const nChips=(d.chipsDetalle||[]).length;
+        const nBunker=(d.bunkersDetalle||[]).length;
+        const nPutts=parseInt(d.putts)||0;
+        const totalCalc=nTirosA+nTirosG+nChips+nBunker+nPutts+penTotal;
+        const shotsInt=parseInt(d.shots)||0;
+        const mismatch=shotsInt>0&&totalCalc>0&&shotsInt!==totalCalc;
+        return(
+          <div style={{marginBottom:"12px"}}>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"8px",marginBottom:"6px"}}>
+              <div>
+                <label style={HL.lbl}>Golpes <span style={{color:"#cf4040"}}>*</span></label>
+                <input style={{...bigInp,...HL.inp,fontSize:"22px",padding:"14px",textAlign:"center",fontWeight:"bold",...(!readonly&&!d.shots?{borderColor:"#cf4040"}:mismatch?{borderColor:"#c07030"}:{})}} type="number" min="1" max="20" placeholder="—" value={d.shots||""} disabled={readonly} onChange={e=>upd("shots",e.target.value)}/>
+              </div>
+              <div>
+                <label style={HL.lbl}>Penalidades</label>
+                <input style={{...bigInp,...HL.inp,fontSize:"22px",padding:"14px",textAlign:"center",fontWeight:"bold"}} type="number" min="0" max="10" placeholder="0" value={d.penalties===undefined||d.penalties===""?"":d.penalties} disabled={readonly} onChange={e=>upd("penalties",e.target.value===""?"":parseInt(e.target.value)||0)}/>
+              </div>
+            </div>
+            {!readonly&&totalCalc>0&&(
+              <div style={{fontSize:"11px",textAlign:"center",padding:"5px 8px",borderRadius:"4px",background:mismatch?(L?"#fff0e0":"#2a1500"):L?"#e8f5e8":"#0a1a0a",border:`1px solid ${mismatch?(L?"#c07030":"#c07030"):L?"#50a050":"#306030"}`,color:mismatch?(L?"#c07030":"#e09040"):(L?"#306030":"#60b060")}}>
+                {mismatch
+                  ?`⚠ La app cuenta ${totalCalc} golpes (${nTirosA} sal/av + ${nTirosG} al green + ${nChips} chip + ${nBunker} búnker + ${nPutts} putts + ${penTotal} pen) — anotaste ${shotsInt}`
+                  :`✓ Golpes coinciden: ${totalCalc}`
+                }
+              </div>
+            )}
+            {!readonly&&autoPen>0&&manualPen===0&&(
+              <div style={{fontSize:"11px",textAlign:"center",padding:"4px 8px",marginTop:"4px",borderRadius:"4px",background:L?"#fff9e0":"#1a1500",border:`1px solid ${L?"#c8a84c":"#7a6030"}`,color:L?"#7a5010":"#c8a84c"}}>
+                💡 La app detectó {autoPen} posible{autoPen>1?"s":""} penalidad{autoPen>1?"es":""} — confirmá en el campo Penalidades
+              </div>
+            )}
+          </div>
+        );
+      })()}
+      {/* ── FIN PAR/GOLPES ── */}
+
       {/* ── TIROS DE SALIDA Y AVANCES ── */}
       {!readonly&&(()=>{
-        const tiros=d.tirosAvance||[];
-        const ASIENTO_FAIRWAY=["Normal","Divot","Pelota sobre los pies","Pelota bajo los pies","Pie der más alto","Pie izq más alto"];
+        // Tiro 1 siempre existe; tiros de avance se agregan hasta max 10
+        const tirosRaw=d.tirosAvance||[];
+        // Asegurar que siempre exista al menos el tiro 1
+        const tiros=tirosRaw.length>0?tirosRaw:[{palo:"",superficie:"tee",asientoTee:"",asiento:[],zonaEleg:"",zonaErrada:[],zonaTerm:"",ndSinPen:"",ndConPen:"",ndDist:"",tipoGolpe:"",nota:""}];
+        if(tirosRaw.length===0) upd("tirosAvance",tiros);
+
+        const ASIENTO_TEE=["Con tee","Sin tee"];
+        const ASIENTO_FAIRWAY=["Normal","Divot","Pelota sobre los pies","Pelota bajo los pies","Pie der más alto","Pie izq más alto","Otro"];
         const ASIENTO_ROUGH_HUND=["Normal","¼ enterrada","½ enterrada","¾ hundida","Entera hundida","Más de una bola"];
-        const ASIENTO_ROUGH_TERR=["Sobre los pies","Bajo los pies","Pie der más alto","Pie izq más alto"];
+        const ASIENTO_ROUGH_TERR=["Plano","Sobre los pies","Bajo los pies","Pie der más alto","Pie izq más alto"];
         const ASIENTO_ROUGH_PAST=["Pasto a favor","Pasto en contra","Pasto neutro"];
-        const ZONA_ERRADA_OPTS=["Izq","Centro","Der","Rough izq","Rough der","Cross bunker","Corta trampa","Larga trampa","Izq trampa","Der trampa"];
-        const ZONA_ND_DONDE=["Sin penalidad","Agua","OB","Perdida","Árbol injugable","Arbustos injugable","Monte injugable","Otro"];
+        const SUPERF_AVANCE=["tee","fairway","rough","crossbunker"];
+        const SUPERF_LABEL={tee:"Tee de salida",fairway:"Fairway",rough:"Rough",crossbunker:"Cross búnker"};
+        const ZONA_ERRADA_BASE=[
+          "Fairway Centro","F. Izquierda","Rough izq",
+          "F. Derecha","Rough der",
+          "Cross búnker centro","Cross búnker izq","Cross búnker der"
+        ];
+        const ZONA_ERRADA_PAR3=[
+          "Búnker frontal","Búnker der","Búnker izq","Búnker fondo",
+          "Chip frontal","Chip der","Chip izq","Chip fondo"
+        ];
+        const ZONA_ERRADA_OPTS=parseInt(d.par)===3?[...ZONA_ERRADA_BASE,...ZONA_ERRADA_PAR3]:ZONA_ERRADA_BASE;
+        const ZONA_ND_SIN_PEN=[
+          "Fairway no deseado","Rough der","Rough izq",
+          "Cross b. centro","Cross b. izq","Cross b. der",
+          "Detrás de árbol","Detrás de arbusto"
+        ];
+        const ZONA_ND_CON_PEN=[
+          "Trampa agua","OB der","OB izq","OB largo","Pérdida",
+          "Injugable der","Injugable izq",
+          "Árbol inj. der","Árbol inj. fairway","Árbol inj. izq",
+          "Arbusto inj. der","Arbusto inj. izq",
+          "Monte inj. der","Monte inj. izq"
+        ];
         const ZONA_ND_DIST=["Muy larga de deseada","Muy corta de deseada","Muy larga de errada","Muy corta de errada"];
         const TIPO_GOLPE=["Pesado","Filaso","Otro"];
+        const VUELO_TIPO=[
+          ["recto","Recto"],
+          ["rectoFade","Recto al Fade"],
+          ["rectoDraw","Recto al Draw"],
+          ["push","Push"],
+          ["pushSlice","Push Slice"],
+          ["pushDraw","Push Draw"],
+          ["pull","Pull"],
+          ["hookDraw","Hook Draw"],
+          ["hookSlice","Hook Slice"],
+        ];
+        const VUELO_ALT=[["alto","Alto"],["normal","Normal"],["bajo","Bajo"]];
+        // Helpers para manejar vuelo como {tipo, alt} pares almacenados en array de strings "tipo|alt"
+        function vueloLabel(v){
+          const [tipo,alt]=v.split("|");
+          const tLbl=VUELO_TIPO.find(([k])=>k===tipo)?.[1]||tipo;
+          const aLbl=VUELO_ALT.find(([k])=>k===alt)?.[1]||"";
+          return aLbl?`${tLbl} · ${aLbl}`:tLbl;
+        }
+        // Superficie del avance N desde el resultado del tiro N-1
+        function supFromPrev(tiroAnterior){
+          if(!tiroAnterior) return "";
+          const zt=tiroAnterior.zonaTerm;
+          if(!zt) return "";
+          if(zt==="elegida"){
+            const ze=(tiroAnterior.zonaEleg||"").toLowerCase();
+            if(ze.includes("rough")) return "rough";
+            if(ze.includes("cross")||ze.includes("búnker")||ze.includes("bunker")) return "crossbunker";
+            return "fairway";
+          }
+          if(zt==="errada"){
+            // usa la zona específica que eligió (zonaErradaFinal), si no la primera de zonaErrada
+            const ze=(tiroAnterior.zonaErradaFinal||(tiroAnterior.zonaErrada||[])[0])||"";
+            if(ze.toLowerCase().includes("rough")) return "rough";
+            if(ze.toLowerCase().includes("cross")||ze.toLowerCase().includes("búnker")||ze.toLowerCase().includes("bunker")) return "crossbunker";
+            if(ze.toLowerCase().includes("chip")) return "fairway"; // zona chip → fairway aprox
+            return "fairway";
+          }
+          if(zt==="noDeseada"){
+            const ndCP=tiroAnterior.ndConPen||"";
+            if(ndCP) return "penalidad"; // superficie especial post-penalidad
+            const arrSP=Array.isArray(tiroAnterior.ndSinPen)?tiroAnterior.ndSinPen:(tiroAnterior.ndSinPen?[tiroAnterior.ndSinPen]:[]);
+            const sp=arrSP[0]||"";
+            if(sp.toLowerCase().includes("rough")) return "rough";
+            if(sp.toLowerCase().includes("cross")) return "crossbunker";
+            return "fairway";
+          }
+          return "";
+        }
+        // Opciones de superficie post-penalidad
+        const SUPERF_PEN=["Fairway izq","Fairway centro","Fairway der","Rough izq","Rough der","Otro"];
 
         function addTiroAvance(){
-          upd("tirosAvance",[...tiros,{palo:"",superficie:"fairway",asiento:[],zonaEleg:"",zonaErrada:[],zonaTerm:"",ndDonde:"",ndDist:"",tipoGolpe:"",nota:""}]);
+          if(tiros.length>=10)return;
+          const prev=tiros[tiros.length-1];
+          const supPre=supFromPrev(prev);
+          upd("tirosAvance",[...tiros,{palo:"",superficie:supPre,supPreLlenada:supPre,asientoTee:"",asiento:[],zonaEleg:"",zonaErrada:[],zonaTerm:"",ndSinPen:[],ndConPen:"",ndDist:"",tipoGolpe:"",vuelo:[],distEsp:"",distAlc:"",nota:""}]);
         }
         function updTiroA(i,k,v){
-          const nt=[...tiros];nt[i]={...nt[i],[k]:v};upd("tirosAvance",nt);
+          const nt=[...tiros];nt[i]={...nt[i],[k]:v};
+          upd("tirosAvance",nt);
+          // Recalcular superficie sugerida para tiro al green cuando cambia algo relevante
+          const camposRel=["zonaTerm","zonaEleg","zonaErradaFinal","zonaErrada","ndConPen","ndSinPen"];
+          if(camposRel.includes(k)){
+            // Calcular nueva sup sugerida con los avances actualizados
+            const tirosActual=[...nt];
+            let ultimoConZona=null;
+            for(let idx=tirosActual.length-1;idx>=0;idx--){
+              if(tirosActual[idx].zonaTerm){ultimoConZona=tirosActual[idx];break;}
+            }
+            let nuevaSup="";
+            if(ultimoConZona){
+              const zt=ultimoConZona.zonaTerm;
+              if(zt==="elegida"){
+                const ze=(ultimoConZona.zonaEleg||"").toLowerCase();
+                if(ze.includes("rough")) nuevaSup=ze.includes("der")?"roughDer":"roughIzq";
+                else if(ze.includes("cross")||ze.includes("búnker")||ze.includes("bunker")) nuevaSup="crossBunker";
+                else if(ze.includes("der")) nuevaSup="fairwayDer";
+                else if(ze.includes("izq")) nuevaSup="fairwayIzq";
+                else nuevaSup="fairwayCentro";
+              } else if(zt==="errada"){
+                const ze=(ultimoConZona.zonaErradaFinal||(ultimoConZona.zonaErrada||[])[0]||"").toLowerCase();
+                if(ze.includes("rough")) nuevaSup=ze.includes("der")?"roughDer":"roughIzq";
+                else if(ze.includes("cross")||ze.includes("búnker")||ze.includes("bunker")) nuevaSup="crossBunker";
+                else nuevaSup="fairwayCentro";
+              } else if(zt==="noDeseada"){
+                const cp=(ultimoConZona.ndConPen||"").toLowerCase();
+                if(cp.includes("agua")) nuevaSup="agua";
+                else if(cp) nuevaSup="otro";
+                else {
+                  const sp=((Array.isArray(ultimoConZona.ndSinPen)?ultimoConZona.ndSinPen:[ultimoConZona.ndSinPen||""])[0]||"").toLowerCase();
+                  if(sp.includes("rough")) nuevaSup="rough";
+                  else if(sp.includes("cross")) nuevaSup="crossBunker";
+                  else nuevaSup="fairwayCentro";
+                }
+              }
+            }
+            // Actualizar tiro al green [0] solo si su supGreen actual = supGreenSugerida guardada (no fue editada a mano)
+            const tirosG=d.tirosGreen||[];
+            if(tirosG.length>0&&nuevaSup){
+              const tG0=tirosG[0];
+              if(!tG0.supGreen||tG0.supGreen===tG0.supGreenSugerida){
+                const newTirosG=[...tirosG];
+                newTirosG[0]={...tG0,supGreen:nuevaSup,supGreenSugerida:nuevaSup};
+                upd("tirosGreen",newTirosG);
+              }
+            }
+          }
         }
         function toggleArr(arr,val,max){
           if(arr.includes(val)) return arr.filter(x=>x!==val);
           if(arr.length>=max) return arr;
           return [...arr,val];
         }
-        function removeTiroA(i){upd("tirosAvance",tiros.filter((_,idx)=>idx!==i));}
+        function removeTiroA(i){
+          if(i===0)return; // el tiro 1 no se puede borrar
+          upd("tirosAvance",tiros.filter((_,idx)=>idx!==i));
+        }
 
         const incomplete=tiros.filter(t=>!t.palo||!t.zonaTerm).length;
 
         return(
           <div style={{marginBottom:"14px"}}>
-            <button onClick={()=>{setOpenTA(o=>!o);setOpenTG(false);}} style={{
+            <button onClick={()=>{setOpenTA(o=>!o);setOpenTG(false);setOpenChip(false);setOpenBunker(false);}} style={{
               background:L?"#e8e0d0":"#2d2720",color:L?"#5a3010":"#f5ead0",
               border:`1px solid ${incomplete>0?"#c07030":L?"#c8a84c":"#7a6030"}`,
               borderRadius:"6px",padding:"10px 14px",fontSize:"13px",cursor:"pointer",
               fontWeight:"bold",width:"100%",textAlign:"left",display:"flex",justifyContent:"space-between",alignItems:"center"
             }}>
-              <span>🏌️ Tiros de Salida y Avances {tiros.length>0&&`(${tiros.length})`}</span>
+              <span>🏌️ Tiros de Salida y Avances {tiros.length>0?`(${tiros.length})`:<span style={{color:"#cf4040",fontSize:"12px"}}> *</span>}</span>
               <span style={{display:"flex",alignItems:"center",gap:"6px"}}>
                 {incomplete>0&&<span style={{fontSize:"11px",color:"#e09040"}}>⚠ {incomplete} incompleto{incomplete>1?"s":""}</span>}
                 <span>{openTA?"▲":"▼"}</span>
               </span>
             </button>
-            {openTA&&(  
+            {openTA&&(
               <div style={{background:L?"#ede8dc":"#141210",border:`1px solid ${L?"#c8a84c":"#5a4a20"}`,borderRadius:"0 0 6px 6px",padding:"12px",marginTop:"-1px"}}>
-                {tiros.map((t,i)=>(
+                {tiros.map((t,i)=>{
+                  const isFirst=i===0;
+                  const supFija=isFirst?"tee":null; // tiro 1 siempre tee
+                  const sup=supFija||t.superficie||"";
+                  return(
                   <div key={i} style={{background:L?"#f5f0e8":"#1c1810",border:`1px solid ${L?"#c8a84c":"#5a4a20"}`,borderRadius:"6px",padding:"12px",marginBottom:"10px"}}>
                     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"10px"}}>
-                      <span style={{color:gold,fontWeight:"bold",fontSize:"13px"}}>Tiro {i+1}</span>
-                      <button style={{...HL.btn("d"),padding:"4px 10px",fontSize:"11px"}} onClick={()=>removeTiroA(i)}>✕</button>
+                      <span style={{color:gold,fontWeight:"bold",fontSize:"13px"}}>
+                        {isFirst?"Tiro de salida":"Avance "+(i+1)}
+                        {isFirst&&<span style={{color:L?"#7a5010":"#b09050",fontWeight:"normal",fontSize:"11px",marginLeft:"6px"}}>Tee de salida</span>}
+                      </span>
+                      {!isFirst&&<button style={{...HL.btn("d"),padding:"4px 10px",fontSize:"11px"}} onClick={()=>removeTiroA(i)}>✕</button>}
                     </div>
 
-                    {/* Palo */}
-                    <BagSelector value={t.palo||null} onChange={v=>updTiroA(i,"palo",v||"")} username={username} lightMode={L} label="Palo elegido"/>
-
-                    {/* Superficie */}
-                    <div style={{marginBottom:"10px"}}>
-                      <label style={HL.lbl}>Superficie</label>
-                      <div style={{display:"flex",gap:"6px",flexWrap:"wrap"}}>
-                        {["fairway","rough"].map(s=>(
-                          <button key={s} style={{...HL.btn(t.superficie===s?"p":"g"),padding:"8px 14px",fontSize:"13px",flex:1}} onClick={()=>updTiroA(i,"superficie",s)}>{s==="fairway"?"Fairway":"Rough"}</button>
-                        ))}
+                    {/* Superficie — solo para avances */}
+                    {!isFirst&&(()=>{
+                      const esPenalidad=t.superficie==="penalidad"||t.supPreLlenada==="penalidad";
+                      const supRaw=esPenalidad?t.supPenPos||"":sup;
+                      return(
+                      <div style={{marginBottom:"10px"}}>
+                        <label style={{...HL.lbl,...(!supRaw&&!esPenalidad?{color:"#cf4040"}:{})}}>
+                          Superficie <span style={{color:"#cf4040"}}>*</span>
+                          {t.supPreLlenada&&t.supPreLlenada!=="penalidad"&&<span style={{color:L?"#5a7a30":"#8aaa50",fontWeight:"normal",fontSize:"11px",marginLeft:"6px"}}>✓ pre-llenada</span>}
+                        </label>
+                        {esPenalidad?(
+                          <>
+                            <div style={{fontSize:"11px",color:"#e09040",marginBottom:"6px"}}>⚠ Post-penalidad — ¿desde dónde dropeas?</div>
+                            <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+                              {SUPERF_PEN.map(s=>(
+                                <button key={s} style={{...HL.btn(t.supPenPos===s?"p":"g"),padding:"7px 9px",fontSize:"12px"}} onClick={()=>updTiroA(i,"supPenPos",t.supPenPos===s?"":s)}>{s}</button>
+                              ))}
+                            </div>
+                          </>
+                        ):(
+                          <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+                            {SUPERF_AVANCE.map(s=>(
+                              <button key={s} style={{...HL.btn(sup===s?"p":"g"),padding:"8px 10px",fontSize:"12px",flex:1,border:!sup?"1px solid #cf4040":undefined}} onClick={()=>updTiroA(i,"superficie",s)}>{SUPERF_LABEL[s]}</button>
+                            ))}
+                            <button style={{...HL.btn(sup==="otro"?"p":"g"),padding:"8px 10px",fontSize:"12px"}} onClick={()=>updTiroA(i,"superficie",sup==="otro"?"":"otro")}>Otro</button>
+                          </div>
+                        )}
                       </div>
-                    </div>
+                      );
+                    })()}
+
+                    {/* Asiento tee (tiro 1 y avances en tee) */}
+                    {sup==="tee"&&(
+                      <div style={{marginBottom:"10px"}}>
+                        <label style={HL.lbl}>Asiento de pelota</label>
+                        <div style={{display:"flex",gap:"6px"}}>
+                          {ASIENTO_TEE.map(a=>(
+                            <button key={a} style={{...HL.btn(t.asientoTee===a?"p":"g"),flex:1,padding:"9px",fontSize:"13px"}} onClick={()=>updTiroA(i,"asientoTee",t.asientoTee===a?"":a)}>{a}</button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Posición en el box tee — solo tiro de salida */}
+                    {isFirst&&(
+                      <div style={{marginBottom:"10px"}}>
+                        <label style={HL.lbl}>Posición en el box tee</label>
+                        <div style={{display:"flex",gap:"6px"}}>
+                          {["Izquierda","Centro","Derecha"].map(p=>(
+                            <button key={p} style={{...HL.btn(t.posTee===p?"p":"g"),flex:1,padding:"9px",fontSize:"13px"}} onClick={()=>updTiroA(i,"posTee",t.posTee===p?"":p)}>{p}</button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                     {/* Asiento fairway */}
-                    {t.superficie==="fairway"&&(
+                    {sup==="fairway"&&(
                       <div style={{marginBottom:"10px"}}>
                         <label style={HL.lbl}>Asiento de pelota <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(hasta 4)</span></label>
                         <div style={{display:"flex",gap:"6px",flexWrap:"wrap"}}>
-                          {ASIENTO_FAIRWAY.map(a=>{
-                            const sel=(t.asiento||[]).includes(a);
-                            return <button key={a} style={{...HL.btn(sel?"p":"g"),padding:"7px 10px",fontSize:"12px",opacity:(!sel&&(t.asiento||[]).length>=4)?0.4:1}} onClick={()=>updTiroA(i,"asiento",toggleArr(t.asiento||[],a,4))}>{a}</button>;
-                          })}
+                          {ASIENTO_FAIRWAY.map(a=>{const sel=(t.asiento||[]).includes(a);return <button key={a} style={{...HL.btn(sel?"p":"g"),padding:"7px 10px",fontSize:"12px",opacity:(!sel&&(t.asiento||[]).length>=4)?0.4:1}} onClick={()=>updTiroA(i,"asiento",toggleArr(t.asiento||[],a,4))}>{a}</button>;})}
                         </div>
                       </div>
                     )}
 
-                    {/* Asiento rough */}
-                    {t.superficie==="rough"&&(
+                    {/* Asiento rough — máximo 1 por categoría (hundimiento, terreno, pasto) */}
+                    {sup==="rough"&&(
                       <div style={{marginBottom:"10px"}}>
-                        <label style={HL.lbl}>Asiento de pelota <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(hasta 4)</span></label>
+                        <label style={HL.lbl}>Asiento de pelota <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(1 por categoría)</span></label>
                         <div style={{marginBottom:"6px"}}>
                           <div style={{fontSize:"10px",color:L?"#7a5010":"#b09050",marginBottom:"4px",letterSpacing:"1px",textTransform:"uppercase"}}>Hundimiento</div>
-                          <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
-                            {ASIENTO_ROUGH_HUND.map(a=>{const sel=(t.asiento||[]).includes(a);return <button key={a} style={{...HL.btn(sel?"p":"g"),padding:"6px 8px",fontSize:"11px",opacity:(!sel&&(t.asiento||[]).length>=4)?0.4:1}} onClick={()=>updTiroA(i,"asiento",toggleArr(t.asiento||[],a,4))}>{a}</button>;})}
-                          </div>
+                          <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>{ASIENTO_ROUGH_HUND.map(a=>{const sel=(t.asiento||[]).includes(a);return <button key={a} style={{...HL.btn(sel?"p":"g"),padding:"6px 8px",fontSize:"11px"}} onClick={()=>{const cur=(t.asiento||[]).filter(x=>!ASIENTO_ROUGH_HUND.includes(x));updTiroA(i,"asiento",sel?cur:[...cur,a]);}}>{a}</button>;})}</div>
                         </div>
                         <div style={{marginBottom:"6px"}}>
-                          <div style={{fontSize:"10px",color:L?"#7a5010":"#b09050",marginBottom:"4px",letterSpacing:"1px",textTransform:"uppercase"}}>Terreno</div>
-                          <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
-                            {ASIENTO_ROUGH_TERR.map(a=>{const sel=(t.asiento||[]).includes(a);return <button key={a} style={{...HL.btn(sel?"p":"g"),padding:"6px 8px",fontSize:"11px",opacity:(!sel&&(t.asiento||[]).length>=4)?0.4:1}} onClick={()=>updTiroA(i,"asiento",toggleArr(t.asiento||[],a,4))}>{a}</button>;})}
-                          </div>
+                          <div style={{fontSize:"10px",color:L?"#7a5010":"#b09050",marginBottom:"4px",letterSpacing:"1px",textTransform:"uppercase"}}>Terreno <span style={{textTransform:"none",letterSpacing:"0",fontWeight:"normal"}}>(hasta 2)</span></div>
+                          <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>{ASIENTO_ROUGH_TERR.map(a=>{const sel=(t.asiento||[]).includes(a);const arrT=(t.asiento||[]).filter(x=>ASIENTO_ROUGH_TERR.includes(x));return <button key={a} style={{...HL.btn(sel?"p":"g"),padding:"6px 8px",fontSize:"11px",opacity:(!sel&&arrT.length>=2)?0.4:1}} onClick={()=>{if(sel){updTiroA(i,"asiento",(t.asiento||[]).filter(x=>x!==a));}else if(arrT.length<2){updTiroA(i,"asiento",[...(t.asiento||[]),a]);}}}>{a}</button>;})}</div>
                         </div>
                         <div>
                           <div style={{fontSize:"10px",color:L?"#7a5010":"#b09050",marginBottom:"4px",letterSpacing:"1px",textTransform:"uppercase"}}>Pasto</div>
-                          <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
-                            {ASIENTO_ROUGH_PAST.map(a=>{const sel=(t.asiento||[]).includes(a);return <button key={a} style={{...HL.btn(sel?"p":"g"),padding:"6px 8px",fontSize:"11px",opacity:(!sel&&(t.asiento||[]).length>=4)?0.4:1}} onClick={()=>updTiroA(i,"asiento",toggleArr(t.asiento||[],a,4))}>{a}</button>;})}
-                          </div>
+                          <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>{ASIENTO_ROUGH_PAST.map(a=>{const sel=(t.asiento||[]).includes(a);return <button key={a} style={{...HL.btn(sel?"p":"g"),padding:"6px 8px",fontSize:"11px"}} onClick={()=>{const cur=(t.asiento||[]).filter(x=>!ASIENTO_ROUGH_PAST.includes(x));updTiroA(i,"asiento",sel?cur:[...cur,a]);}}>{a}</button>;})}</div>
                         </div>
                       </div>
                     )}
 
-                    {/* Zona elegida */}
+                    {/* Cross búnker en avance — asiento específico + altura de pared */}
+                    {sup==="crossbunker"&&(
+                      <div style={{marginBottom:"10px"}}>
+                        <div style={{marginBottom:"8px"}}>
+                          <label style={HL.lbl}>Asiento de pelota</label>
+                          <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+                            {["Normal","Enterrada","Mucha arena suelta","Húmedo","Otro"].map(a=>{
+                              const sel=t.asientoCB===a;
+                              return <button key={a} style={{...HL.btn(sel?"p":"g"),padding:"7px 9px",fontSize:"12px"}} onClick={()=>updTiroA(i,"asientoCB",t.asientoCB===a?"":a)}>{a}</button>;
+                            })}
+                          </div>
+                        </div>
+                        <div>
+                          <label style={HL.lbl}>Altura de pared (yds)</label>
+                          <input style={{...HL.inp,fontSize:"14px"}} type="number" min="0" step="0.1" placeholder="0.0" value={t.altParedCB||""} onChange={e=>updTiroA(i,"altParedCB",e.target.value)}/>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Palo + distancia esperada + vuelo elegido */}
+                    <div style={!t.palo?{outline:"2px solid #cf4040",borderRadius:"6px",marginBottom:"10px"}:{marginBottom:"10px"}}>
+                      <BagSelector value={t.palo||null} onChange={v=>updTiroA(i,"palo",v||"")} username={username} lightMode={L} label={<>Palo elegido <span style={{color:"#cf4040"}}>*</span></>}/>
+                      <div style={{marginTop:"8px"}}>
+                        <label style={HL.lbl}>Distancia esperada (yds) <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>opcional</span></label>
+                        <input style={{...HL.inp,fontSize:"14px"}} type="number" min="0" step="1" placeholder="ej: 220" value={t.distEsp||""} onChange={e=>updTiroA(i,"distEsp",e.target.value)}/>
+                      </div>
+                      <div style={{marginTop:"8px"}}>
+                        <label style={HL.lbl}>Vuelo elegido <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(tipo + altura, hasta 2)</span></label>
+                        {(()=>{
+                          const arrV=t.vueloEleg||[];
+                          const selTipo=t.vueloElegSel||"";
+                          return(<>
+                            <div style={{display:"flex",gap:"4px",flexWrap:"wrap",marginBottom:"5px"}}>
+                              {VUELO_TIPO.map(([k,lbl])=>{
+                                const yaEleg=arrV.some(v=>v.startsWith(k+"|"));
+                                return <button key={k} style={{...HL.btn(selTipo===k?"p":yaEleg?"d":"g"),padding:"5px 8px",fontSize:"11px",opacity:(!yaEleg&&arrV.length>=2&&selTipo!==k)?0.4:1}} onClick={()=>updTiroA(i,"vueloElegSel",selTipo===k?"":k)}>{lbl}</button>;
+                              })}
+                            </div>
+                            {selTipo&&(
+                              <div style={{paddingLeft:"8px",borderLeft:`3px solid ${gold}`,marginBottom:"5px"}}>
+                                <label style={{...HL.lbl,fontSize:"10px"}}>Altura del vuelo</label>
+                                <div style={{display:"flex",gap:"4px"}}>
+                                  {VUELO_ALT.map(([k,lbl])=>{
+                                    const val=`${selTipo}|${k}`;
+                                    const sel=arrV.includes(val);
+                                    return <button key={k} style={{...HL.btn(sel?"p":"g"),flex:1,padding:"6px",fontSize:"12px",opacity:(!sel&&arrV.length>=2)?0.4:1}} onClick={()=>{
+                                      const sinEste=arrV.filter(v=>!v.startsWith(selTipo+"|"));
+                                      const nuevo=sel?sinEste:toggleArr(sinEste,val,2);
+                                      const nt=[...tiros];
+                                      nt[i]={...nt[i],vueloEleg:nuevo,vueloElegSel:""};
+                                      upd("tirosAvance",nt);
+                                    }}>{lbl}</button>;
+                                  })}
+                                </div>
+                              </div>
+                            )}
+                            {arrV.length>0&&<div style={{fontSize:"11px",color:L?"#5a7a30":"#8aaa50",marginTop:"3px"}}>✓ {arrV.map(v=>vueloLabel(v)).join(" + ")}</div>}
+                          </>);
+                        })()}
+                      </div>
+                    </div>
+
+                    {/* Zona elegida — mismas opciones que zona de errada */}
                     <div style={{marginBottom:"10px"}}>
-                      <label style={HL.lbl}>Zona elegida</label>
-                      <div style={{display:"flex",gap:"6px"}}>
-                        {["Izq","Centro","Der"].map(z=>(
-                          <button key={z} style={{...HL.btn(t.zonaEleg===z?"p":"g"),flex:1,padding:"10px",fontSize:"13px"}} onClick={()=>updTiroA(i,"zonaEleg",t.zonaEleg===z?"":z)}>{z}</button>
+                      <label style={HL.lbl}>Zona elegida <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(hasta 1)</span></label>
+                      <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+                        {ZONA_ERRADA_OPTS.map(z=>(
+                          <button key={z} style={{...HL.btn(t.zonaEleg===z?"p":"g"),padding:"7px 9px",fontSize:"12px"}} onClick={()=>updTiroA(i,"zonaEleg",t.zonaEleg===z?"":z)}>{z}</button>
                         ))}
                       </div>
                     </div>
 
                     {/* Zona de errada deseada */}
                     <div style={{marginBottom:"10px"}}>
-                      <label style={HL.lbl}>Zona de errada deseada <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(hasta 4)</span></label>
+                      <label style={HL.lbl}>Zona de errada deseada <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(hasta 5)</span></label>
                       <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
                         {ZONA_ERRADA_OPTS.map(z=>{
                           const sel=(t.zonaErrada||[]).includes(z);
-                          return <button key={z} style={{...HL.btn(sel?"p":"g"),padding:"7px 9px",fontSize:"12px",opacity:(!sel&&(t.zonaErrada||[]).length>=4)?0.4:1}} onClick={()=>updTiroA(i,"zonaErrada",toggleArr(t.zonaErrada||[],z,4))}>{z}</button>;
+                          return <button key={z} style={{...HL.btn(sel?"p":"g"),padding:"7px 9px",fontSize:"12px",opacity:(!sel&&(t.zonaErrada||[]).length>=5)?0.4:1}} onClick={()=>updTiroA(i,"zonaErrada",toggleArr(t.zonaErrada||[],z,5))}>{z}</button>;
                         })}
                       </div>
                     </div>
 
                     {/* Zona donde terminó */}
                     <div style={{marginBottom:"8px"}}>
-                      <label style={HL.lbl}>Zona donde terminó</label>
+                      <label style={{...HL.lbl,...(!t.zonaTerm?{color:"#cf4040"}:{})}}>Zona donde terminó <span style={{color:"#cf4040"}}>*</span></label>
                       <div style={{display:"flex",flexDirection:"column",gap:"6px"}}>
                         {["elegida","errada","noDeseada"].map(opt=>{
                           const labels={elegida:"✓ Zona elegida",errada:"✓ Zona de errada deseada",noDeseada:"✗ Zona no deseada"};
                           const sel=t.zonaTerm===opt;
                           return(
-                            <button key={opt} style={{...HL.btn(sel?"p":"g"),padding:"10px",fontSize:"13px",textAlign:"left",border:sel?`2px solid ${gold}`:undefined}} onClick={()=>updTiroA(i,"zonaTerm",t.zonaTerm===opt?"":opt)}>
-                              {labels[opt]}
-                            </button>
+                            <React.Fragment key={opt}>
+                              <button style={{...HL.btn(sel?"p":"g"),padding:"10px",fontSize:"13px",textAlign:"left",border:sel?`2px solid ${gold}`:!t.zonaTerm?"1px solid #cf4040":undefined}} onClick={()=>updTiroA(i,"zonaTerm",t.zonaTerm===opt?"":opt)}>
+                                {labels[opt]}
+                              </button>
+                              {/* Zona de errada específica — aparece inline debajo del botón "errada" */}
+                              {opt==="errada"&&sel&&(()=>{
+                                const optsEleg=t.zonaErrada||[];
+                                if(optsEleg.length===0) return(
+                                  <div style={{fontSize:"12px",color:"#cf4040",padding:"8px",border:"1px solid #cf4040",borderRadius:"6px",background:L?"#fff0f0":"#200808"}}>
+                                    ⛔ No elegiste zonas de errada deseada — subí y completalas primero
+                                  </div>
+                                );
+                                return(
+                                  <div style={{paddingLeft:"10px",borderLeft:`3px solid ${gold}`}}>
+                                    <label style={{...HL.lbl,fontSize:"11px"}}>¿Cuál zona de errada?</label>
+                                    <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+                                      {optsEleg.map(z=>(
+                                        <button key={z} style={{...HL.btn(t.zonaErradaFinal===z?"p":"g"),padding:"7px 9px",fontSize:"12px"}} onClick={()=>updTiroA(i,"zonaErradaFinal",t.zonaErradaFinal===z?"":z)}>{z}</button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                );
+                              })()}
+                            </React.Fragment>
                           );
                         })}
                       </div>
+                      {/* Distancia alcanzada + vuelo obtenido — aparecen cuando ya eligió zona */}
+                      {t.zonaTerm&&(
+                        <>
+                          <div style={{marginTop:"8px"}}>
+                            <label style={HL.lbl}>Distancia alcanzada (yds) <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>opcional</span></label>
+                            <input style={{...HL.inp,fontSize:"14px"}} type="number" min="0" step="1" placeholder="ej: 198" value={t.distAlc||""} onChange={e=>updTiroA(i,"distAlc",e.target.value)}/>
+                          </div>
+                          <div style={{marginTop:"8px"}}>
+                            <label style={HL.lbl}>Vuelo obtenido <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(tipo + altura, hasta 2)</span></label>
+                            {(()=>{
+                              const arrV=t.vueloObt||[];
+                              const selTipoO=t.vueloObtSel||"";
+                              return(<>
+                                <div style={{display:"flex",gap:"4px",flexWrap:"wrap",marginBottom:"5px"}}>
+                                  {VUELO_TIPO.map(([k,lbl])=>{
+                                    const yaEleg=arrV.some(v=>v.startsWith(k+"|"));
+                                    return <button key={k} style={{...HL.btn(selTipoO===k?"p":yaEleg?"d":"g"),padding:"5px 8px",fontSize:"11px",opacity:(!yaEleg&&arrV.length>=2&&selTipoO!==k)?0.4:1}} onClick={()=>updTiroA(i,"vueloObtSel",selTipoO===k?"":k)}>{lbl}</button>;
+                                  })}
+                                </div>
+                                {selTipoO&&(
+                                  <div style={{paddingLeft:"8px",borderLeft:`3px solid ${gold}`,marginBottom:"5px"}}>
+                                    <label style={{...HL.lbl,fontSize:"10px"}}>Altura del vuelo</label>
+                                    <div style={{display:"flex",gap:"4px"}}>
+                                      {VUELO_ALT.map(([k,lbl])=>{
+                                        const val=`${selTipoO}|${k}`;
+                                        const sel=arrV.includes(val);
+                                        return <button key={k} style={{...HL.btn(sel?"p":"g"),flex:1,padding:"6px",fontSize:"12px",opacity:(!sel&&arrV.length>=2)?0.4:1}} onClick={()=>{
+                                          const sinEste=arrV.filter(v=>!v.startsWith(selTipoO+"|"));
+                                          const nuevo=sel?sinEste:toggleArr(sinEste,val,2);
+                                          const nt=[...tiros];
+                                          nt[i]={...nt[i],vueloObt:nuevo,vueloObtSel:""};
+                                          upd("tirosAvance",nt);
+                                        }}>{lbl}</button>;
+                                      })}
+                                    </div>
+                                  </div>
+                                )}
+                                {arrV.length>0&&<div style={{fontSize:"11px",color:L?"#5a7a30":"#8aaa50",marginTop:"3px"}}>✓ {arrV.map(v=>vueloLabel(v)).join(" + ")}</div>}
+                              </>);
+                            })()}
+                          </div>
+                        </>
+                      )}
                     </div>
 
                     {/* Sub-detalle zona no deseada */}
                     {t.zonaTerm==="noDeseada"&&(
                       <div style={{background:L?"#ede8dc":"#0f0d0a",border:`1px solid ${L?"#e09040":"#6a3010"}`,borderRadius:"6px",padding:"10px",marginBottom:"8px"}}>
                         <div style={{fontSize:"10px",color:"#e09040",letterSpacing:"1px",textTransform:"uppercase",marginBottom:"8px"}}>⚠ Zona no deseada — completá el detalle</div>
-                        <div style={{marginBottom:"8px"}}>
-                          <label style={HL.lbl}>¿Dónde?</label>
-                          <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
-                            {ZONA_ND_DONDE.map(z=>(
-                              <button key={z} style={{...HL.btn(t.ndDonde===z?"p":"g"),padding:"7px 9px",fontSize:"12px"}} onClick={()=>updTiroA(i,"ndDonde",t.ndDonde===z?"":z)}>{z}</button>
-                            ))}
+                        {/* Sin penalidad — hasta 2 seleccionables; se excluye con penalidad */}
+                        {(()=>{
+                          const arrSP=Array.isArray(t.ndSinPen)?t.ndSinPen:(t.ndSinPen?[t.ndSinPen]:[]);
+                          const tieneCon=!!t.ndConPen;
+                          return(
+                          <div style={{marginBottom:"8px",opacity:tieneCon?0.35:1}}>
+                            <label style={HL.lbl}>Sin penalidad <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(hasta 2)</span></label>
+                            <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+                              {ZONA_ND_SIN_PEN.map(z=>{
+                                const sel=arrSP.includes(z);
+                                return <button key={z} style={{...HL.btn(sel?"p":"g"),padding:"7px 9px",fontSize:"12px",opacity:(!sel&&arrSP.length>=2&&!tieneCon)?0.4:1}} onClick={()=>{
+                                  // Al elegir sin penalidad, limpiar con penalidad
+                                  const nt=[...tiros];
+                                  nt[i]={...nt[i],ndSinPen:toggleArr(arrSP,z,2),ndConPen:""};
+                                  upd("tirosAvance",nt);
+                                }}>{z}</button>;
+                              })}
+                            </div>
+                            {arrSP.length>1&&<div style={{fontSize:"11px",color:L?"#5a7a30":"#8aaa50",marginTop:"4px"}}>📊 Se registrará como: "{arrSP.join(" + ")}"</div>}
                           </div>
-                        </div>
+                          );
+                        })()}
+                        {/* Con penalidad — se excluye con sin penalidad */}
+                        {(()=>{
+                          const arrSP=Array.isArray(t.ndSinPen)?t.ndSinPen:(t.ndSinPen?[t.ndSinPen]:[]);
+                          const tieneSin=arrSP.length>0;
+                          return(
+                          <div style={{marginBottom:"8px",opacity:tieneSin?0.35:1}}>
+                            <label style={HL.lbl}>Con penalidad</label>
+                            <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+                              {ZONA_ND_CON_PEN.map(z=>(
+                                <button key={z} style={{...HL.btn(t.ndConPen===z?"p":"g"),padding:"7px 9px",fontSize:"12px"}}
+                                  onClick={()=>{
+                                    // Al elegir con penalidad, limpiar sin penalidad
+                                    const nt=[...tiros];
+                                    nt[i]={...nt[i],ndConPen:t.ndConPen===z?"":z,ndSinPen:[]};
+                                    upd("tirosAvance",nt);
+                                  }}>{z}</button>
+                              ))}
+                            </div>
+                          </div>
+                          );
+                        })()}
                         <div style={{marginBottom:"8px"}}>
                           <label style={HL.lbl}>¿Distancia?</label>
                           <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
@@ -1424,8 +2410,10 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
                       <input style={{...HL.inp,fontSize:"13px"}} type="text" placeholder="Lo que pensaste en este tiro..." value={t.nota||""} onChange={e=>updTiroA(i,"nota",e.target.value)}/>
                     </div>
                   </div>
-                ))}
-                <button style={{...HL.btn("g"),width:"100%",padding:"10px",fontSize:"13px"}} onClick={addTiroAvance}>+ Agregar tiro</button>
+                );})}
+                {tiros.length<10&&(
+                  <button style={{...HL.btn("g"),width:"100%",padding:"10px",fontSize:"13px"}} onClick={addTiroAvance}>+ Agregar avance</button>
+                )}
               </div>
             )}
           </div>
@@ -1433,53 +2421,17 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
       })()}
       {/* ── FIN TIROS DE SALIDA Y AVANCES ── */}
 
-      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:"12px",marginBottom:"12px"}}>
-        <div><label style={HL.lbl}>Par</label><input style={{...smInp,...HL.inp,fontSize:"16px",padding:"11px",textAlign:"center"}} type="number" min="3" max="6" placeholder="—" value={d.par||""} disabled={readonly} onChange={e=>upd("par",e.target.value)}/></div>
-        <div><label style={HL.lbl}>Dist (yds)</label><input style={{...smInp,...HL.inp,fontSize:"16px",padding:"11px",textAlign:"center"}} type="number" min="0" max="999" placeholder="—" value={d.dist||""} disabled={readonly} onChange={e=>upd("dist",e.target.value)}/></div>
-        <div><label style={HL.lbl}>Índice</label><input style={{...smInp,...HL.inp,fontSize:"16px",padding:"11px",textAlign:"center"}} type="number" min="1" max="18" placeholder="—" value={d.hcpIdx||""} disabled={readonly} onChange={e=>upd("hcpIdx",e.target.value)}/></div>
-      </div>
-      <div style={{marginBottom:"12px"}}>
-        <label style={HL.lbl}>Golpes</label>
-        <input style={{...bigInp,...HL.inp,fontSize:"22px",padding:"14px",textAlign:"center",fontWeight:"bold"}} type="number" min="1" max="20" placeholder="—" value={d.shots} disabled={readonly} onChange={e=>upd("shots",e.target.value)}/>
-      </div>
-      <div style={{marginBottom:"12px"}}>
-        <label style={HL.lbl}>Putts</label>
-        <input style={{...bigInp,...HL.inp,fontSize:"22px",padding:"14px",textAlign:"center",fontWeight:"bold"}} type="number" min="0" max="10" placeholder="—" value={d.putts} disabled={readonly} onChange={e=>upd("putts",e.target.value)}/>
-      </div>
-      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"12px",marginBottom:"12px"}}>
-        <div>
-          <label style={HL.lbl}>Chip</label>
-          <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:"8px",background:L?"#e8e0d0":"#2a2318",border:`2px solid ${L?"#c8a84c":"#7a6030"}`,borderRadius:"4px",padding:"8px"}}>
-            {!readonly
-              ?<><button style={{...ctrBtn,...HL.btn("g"),padding:"10px 18px",fontSize:"22px",lineHeight:1,minWidth:"50px"}} onClick={()=>upd("chips",Math.max(0,(parseInt(d.chips)||0)-1))}>−</button>
-                <span style={{color:L?"#1a1200":"#f5ead0",fontSize:"24px",fontWeight:"bold",minWidth:"32px",textAlign:"center"}}>{d.chips||0}</span>
-                <button style={{...ctrBtn,...HL.btn("g"),padding:"10px 18px",fontSize:"22px",lineHeight:1,minWidth:"50px"}} onClick={()=>upd("chips",(parseInt(d.chips)||0)+1)}>+</button></>
-              :<span style={{color:L?"#1a1200":"#f5ead0",fontSize:"24px",fontWeight:"bold",textAlign:"center",width:"100%"}}>{d.chips||0}</span>
-            }
-          </div>
-        </div>
-        <div>
-          <label style={HL.lbl}>Búnker</label>
-          <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:"8px",background:L?"#e8e0d0":"#2a2318",border:`2px solid ${L?"#c8a84c":"#7a6030"}`,borderRadius:"4px",padding:"8px"}}>
-            {!readonly
-              ?<><button style={{...ctrBtn,...HL.btn("g"),padding:"10px 18px",fontSize:"22px",lineHeight:1,minWidth:"50px"}} onClick={()=>upd("bunker",Math.max(0,(parseInt(d.bunker)||0)-1))}>−</button>
-                <span style={{color:L?"#1a1200":"#f5ead0",fontSize:"24px",fontWeight:"bold",minWidth:"32px",textAlign:"center"}}>{d.bunker||0}</span>
-                <button style={{...ctrBtn,...HL.btn("g"),padding:"10px 18px",fontSize:"22px",lineHeight:1,minWidth:"50px"}} onClick={()=>upd("bunker",(parseInt(d.bunker)||0)+1)}>+</button></>
-              :<span style={{color:L?"#1a1200":"#f5ead0",fontSize:"24px",fontWeight:"bold",textAlign:"center",width:"100%"}}>{d.bunker||0}</span>
-            }
-          </div>
-        </div>
-      </div>
+      {/* ── TIRO AL GREEN desplegable ── */}
       <div style={{marginBottom:"12px"}}>
         {!readonly
-          ?<button onClick={()=>{setOpenTG(o=>!o);setOpenTA(false);}} style={{
+          ?<button onClick={()=>{setOpenTG(o=>!o);setOpenTA(false);setOpenChip(false);setOpenBunker(false);}} style={{
               background:L?"#e8e0d0":"#2d2720",color:L?"#5a3010":"#f5ead0",
               border:`1px solid ${L?"#c8a84c":"#7a6030"}`,
               borderRadius:"6px",padding:"10px 14px",fontSize:"13px",cursor:"pointer",
               fontWeight:"bold",width:"100%",textAlign:"left",display:"flex",justifyContent:"space-between",alignItems:"center",
               marginBottom:"4px"
             }}>
-              <span>⛳ Tiros al green {tirosG.length>0&&`(${tirosG.length})`}</span>
+              <span>⛳ Tiros al green {tirosG.length>0?`(${tirosG.length})`:<span style={{color:"#cf4040",fontSize:"12px"}}> *</span>}</span>
               <span>{openTG?"▲":"▼"}</span>
             </button>
           :<label style={HL.lbl}>Tiros al green</label>
@@ -1509,46 +2461,51 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
               <span style={{color:gold,fontSize:"12px",fontWeight:"bold"}}>Tiro a green {i+1}</span>
               {!readonly&&<button style={{...HL.btn("d"),padding:"4px 10px",fontSize:"11px"}} onClick={()=>removeTiro(i)}>✕</button>}
             </div>
-            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"8px",marginBottom:"8px"}}>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"8px",marginBottom:"8px"}}>
               <div>
-                <label style={HL.lbl}>Dist (yds)</label>
-                <input style={{...smInp,...HL.inp,fontSize:"16px",padding:"11px",textAlign:"center"}} type="number" min="0" max="999" placeholder="—" value={t.dist||""} disabled={readonly} onChange={e=>updTiro(i,"dist",e.target.value)}/>
+                <label style={HL.lbl}>Dist (yds) <span style={{color:"#cf4040"}}>*</span></label>
+                <input style={{...smInp,...HL.inp,fontSize:"16px",padding:"11px",textAlign:"center",...(!readonly&&!t.dist?{borderColor:"#cf4040"}:{})}} type="number" min="0" max="999" placeholder="—" value={t.dist||""} disabled={readonly} onChange={e=>updTiro(i,"dist",e.target.value)}/>
               </div>
               <div>
                 {readonly
                   ?<><label style={HL.lbl}>Palo</label><div style={{...smInp,...HL.inp,fontSize:"16px",padding:"11px",textAlign:"center",background:"transparent",border:"none",color:gold,fontWeight:"bold"}}>{t.palo||"—"}</div></>
-                  :<BagSelector value={t.palo||null} onChange={v=>updTiro(i,"palo",v||"")} username={username} lightMode={L} label="Palo"/>
+                  :<BagSelector value={t.palo||null} onChange={v=>updTiro(i,"palo",v||"")} username={username} lightMode={L} label={<>Palo <span style={{color:"#cf4040"}}>*</span></>} labelStyle={!t.palo?{borderColor:"#cf4040"}:{}}/>
                 }
               </div>
             </div>
-            <label style={HL.lbl}>Resultado</label>
-            <select value={t.resultado||""} disabled={readonly} onChange={e=>updTiro(i,"resultado",e.target.value)} style={{...HL.inp,fontSize:"14px"}}>
+            <label style={HL.lbl}>Resultado <span style={{color:"#cf4040"}}>*</span></label>
+            <select value={t.resultado||""} disabled={readonly} onChange={e=>updTiro(i,"resultado",e.target.value)} style={{...HL.inp,fontSize:"14px",...(!readonly&&!t.resultado?{borderColor:"#cf4040"}:{})}}>
               <option value="">—</option>
               <option value="green">🟢 Green</option>
               <option value="chip">🟡 Zona chip</option>
-              <option value="bunker">🟤 Bunker</option>
+              <option value="bunker">🟤 Búnker</option>
+              <option value="crossBunker">⛳ Cross búnker</option>
+              <option value="agua">🔵 Trampa de agua</option>
+              <option value="ob">🔴 OB derecha</option>
+              <option value="obIzq">🔴 OB izquierda</option>
+              <option value="obLargo">🔴 OB largo</option>
+              <option value="injugable">⛔ Injugable</option>
               <option value="corto">❌ Corto</option>
               <option value="largo">❌ Largo</option>
               <option value="lateral">❌ Lateral</option>
             </select>
-            {/* ── Detalle Ataque a Green ── */}
-            {!readonly&&<TiroGreenDetalle t={t} i={i} updTiro={updTiro} lightMode={L} username={username}/>}
-            {/* ── Fin Detalle Ataque a Green ── */}
-
-            {/* Aviso: corto/largo/lateral → necesita otro tiro */}
+            {!readonly&&<TiroGreenDetalle t={t} i={i} updTiro={updTiro} updTiroObj={updTiroObj} tirosG={tirosG} upd={upd} lightMode={L} username={username} supSugerida={i===0?supGreenSugerida:""}/>}
             {["corto","largo","lateral"].includes(t.resultado)&&!tirosG[i+1]&&!readonly&&(
               <div style={{marginTop:"5px",fontSize:"11px",color:L?"#b06020":"#e09040",background:L?"#fdf0e0":"#2a1a08",border:`1px solid ${L?"#e0a060":"#6a4020"}`,borderRadius:"4px",padding:"5px 8px"}}>
                 ⚠️ Tiro {i+1} quedó {t.resultado} — agregá el siguiente tiro al green
               </div>
             )}
-            {/* Aviso: chip resultado → contador chip debe ser > 0 */}
-            {t.resultado==="chip"&&!(parseInt(d.chips)>0)&&!readonly&&(
+            {["ob","obIzq","obLargo","injugable"].includes(t.resultado)&&!readonly&&(
+              <div style={{marginTop:"5px",fontSize:"11px",color:L?"#901010":"#f08080",background:L?"#fff0f0":"#2a0808",border:`1px solid ${L?"#e04040":"#8a2020"}`,borderRadius:"4px",padding:"5px 8px"}}>
+                🔴 {t.resultado==="injugable"?"Injugable — 1 pen (dentro búnker) o 2 pen (fuera búnker)":"OB — 1 golpe de penalidad"} — registralo en el campo Penalidades
+              </div>
+            )}
+            {t.resultado==="chip"&&!((d.chipsDetalle||[]).length>0)&&!readonly&&(
               <div style={{marginTop:"5px",fontSize:"11px",color:L?"#b06020":"#e09040",background:L?"#fdf0e0":"#2a1a08",border:`1px solid ${L?"#e0a060":"#6a4020"}`,borderRadius:"4px",padding:"5px 8px"}}>
                 ⚠️ Marcaste zona chip — completá el contador de chips
               </div>
             )}
-            {/* Aviso: bunker resultado → contador bunker debe ser > 0 */}
-            {t.resultado==="bunker"&&!(parseInt(d.bunker)>0)&&!readonly&&(
+            {t.resultado==="bunker"&&!((d.bunkersDetalle||[]).length>0)&&!readonly&&(
               <div style={{marginTop:"5px",fontSize:"11px",color:L?"#b06020":"#e09040",background:L?"#fdf0e0":"#2a1a08",border:`1px solid ${L?"#e0a060":"#6a4020"}`,borderRadius:"4px",padding:"5px 8px"}}>
                 ⚠️ Marcaste bunker — completá el contador de búnker
               </div>
@@ -1556,18 +2513,111 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
           </div>
         ))}
         {!readonly&&!greenCerrado&&(
-          <button style={{...HL.btn("g"),width:"100%",padding:"10px",fontSize:"13px"}} onClick={addTiro}>+ Agregar tiro al green</button>
+          <button style={{...HL.btn("g"),width:"100%",padding:"10px",fontSize:"13px"}} onClick={e=>{
+            const btn=e.currentTarget;
+            const container=btn.closest('[data-hole-card]')||document.documentElement;
+            const sy=container.scrollTop||window.scrollY;
+            addTiro();
+            requestAnimationFrame(()=>{
+              requestAnimationFrame(()=>{
+                if(container===document.documentElement)window.scrollTo(0,sy);
+                else container.scrollTop=sy;
+              });
+            });
+          }}>+ Agregar tiro al green</button>
         )}
         {readonly&&tirosG.length===0&&<div style={{color:L?"#7a5010":"#b09050",fontSize:"11px",fontStyle:"italic"}}>{parseInt(d.par)===3?"Tiro directo (par 3)":"Sin tiros registrados"}</div>}
           </div>
         )}
       </div>
-      {(parseInt(d.putts)||0)>0&&(
-        <div style={{marginBottom:"10px"}}>
-          <label style={HL.lbl}>Dist. primer putt (yds)</label>
-          <input style={{...smInp,...HL.inp,fontSize:"16px",padding:"11px",textAlign:"center"}} type="number" min="0" max="99" placeholder="—" value={d.distPutt1||""} disabled={readonly} onChange={e=>upd("distPutt1",e.target.value)}/>
-        </div>
+      {/* ── FIN TIRO AL GREEN ── */}
+
+      {/* ── CHIP desplegable ── */}
+      <div style={{marginBottom:"12px"}}>
+        {!readonly
+          ?<button onClick={()=>{setOpenChip(o=>!o);setOpenTA(false);setOpenTG(false);setOpenBunker(false);}} style={{
+              background:L?"#e8e0d0":"#2d2720",color:L?"#5a3010":"#f5ead0",
+              border:`1px solid ${chipsDetalle.length>0?gold:L?"#c8a84c":"#7a6030"}`,
+              borderRadius:openChip?"6px 6px 0 0":"6px",padding:"10px 14px",fontSize:"13px",cursor:"pointer",
+              fontWeight:"bold",width:"100%",textAlign:"left",display:"flex",justifyContent:"space-between",alignItems:"center"
+            }}>
+              <span>🟡 Chip {chipsDetalle.length>0&&`(${chipsDetalle.length})`}</span>
+              <span>{openChip?"▲":"▼"}</span>
+            </button>
+          :<label style={HL.lbl}>Chip</label>
+        }
+        {(openChip||readonly)&&(
+          <div style={{background:L?"#ede8dc":"#141210",border:`1px solid ${L?"#c8a84c":"#5a4a20"}`,borderRadius:"0 0 6px 6px",padding:"12px",marginTop:"-1px"}}>
+            {chipsDetalle.map((t,i)=>(
+              <div key={i} style={{background:L?"#f5f0e8":"#1c1810",border:`1px solid ${L?"#c8a84c":"#5a4a20"}`,borderRadius:"6px",padding:"10px",marginBottom:"8px"}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"6px"}}>
+                  <span style={{color:gold,fontSize:"12px",fontWeight:"bold"}}>Chip {i+1}</span>
+                  {!readonly&&<button style={{...HL.btn("d"),padding:"4px 10px",fontSize:"11px"}} onClick={()=>removeChip(i)}>✕</button>}
+                </div>
+                {!readonly&&<ChipDetalle t={t} i={i} updChip={updChip} lightMode={L} username={username} frenchPreload={frenchPreload}/>}
+                {readonly&&t.frenchPos&&<div style={{fontSize:"11px",color:L?"#7a5010":"#b09050"}}>French: {t.frenchPos}{t.frenchPasto&&` · ${t.frenchPasto}`}</div>}
+              </div>
+            ))}
+            {!readonly&&<button style={{...HL.btn("g"),width:"100%",padding:"10px",fontSize:"13px"}} onClick={addChip}>+ Agregar chip</button>}
+            {readonly&&chipsDetalle.length===0&&<div style={{color:L?"#7a5010":"#b09050",fontSize:"11px",fontStyle:"italic"}}>Sin chips registrados</div>}
+          </div>
+        )}
+      </div>
+      {/* ── FIN CHIP ── */}
+
+      {/* ── BÚNKER desplegable ── */}
+      <div style={{marginBottom:"12px"}}>
+        {!readonly
+          ?<button onClick={()=>{setOpenBunker(o=>!o);setOpenTA(false);setOpenTG(false);setOpenChip(false);}} style={{
+              background:L?"#e8e0d0":"#2d2720",color:L?"#5a3010":"#f5ead0",
+              border:`1px solid ${bunkersDetalle.length>0?gold:L?"#c8a84c":"#7a6030"}`,
+              borderRadius:openBunker?"6px 6px 0 0":"6px",padding:"10px 14px",fontSize:"13px",cursor:"pointer",
+              fontWeight:"bold",width:"100%",textAlign:"left",display:"flex",justifyContent:"space-between",alignItems:"center"
+            }}>
+              <span>🟤 Búnker {bunkersDetalle.length>0&&`(${bunkersDetalle.length})`}</span>
+              <span>{openBunker?"▲":"▼"}</span>
+            </button>
+          :<label style={HL.lbl}>Búnker</label>
+        }
+        {(openBunker||readonly)&&(
+          <div style={{background:L?"#ede8dc":"#141210",border:`1px solid ${L?"#c8a84c":"#5a4a20"}`,borderRadius:"0 0 6px 6px",padding:"12px",marginTop:"-1px"}}>
+            {bunkersDetalle.map((t,i)=>(
+              <div key={i} style={{background:L?"#f5f0e8":"#1c1810",border:`1px solid ${L?"#c8a84c":"#5a4a20"}`,borderRadius:"6px",padding:"10px",marginBottom:"8px"}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"6px"}}>
+                  <span style={{color:gold,fontSize:"12px",fontWeight:"bold"}}>Búnker {i+1}</span>
+                  {!readonly&&<button style={{...HL.btn("d"),padding:"4px 10px",fontSize:"11px"}} onClick={()=>removeBunker(i)}>✕</button>}
+                </div>
+                {!readonly&&<BunkerDetalle t={t} i={i} updBunker={updBunker} lightMode={L} username={username}/>}
+                {readonly&&t.asientoB?.length&&<div style={{fontSize:"11px",color:L?"#7a5010":"#b09050"}}>Asiento: {t.asientoB.join(", ")}</div>}
+                {readonly&&t.altPared&&<div style={{fontSize:"11px",color:L?"#7a5010":"#b09050"}}>Pared: {t.altPared} yds</div>}
+              </div>
+            ))}
+            {!readonly&&<button style={{...HL.btn("g"),width:"100%",padding:"10px",fontSize:"13px"}} onClick={addBunker}>+ Agregar búnker</button>}
+            {readonly&&bunkersDetalle.length===0&&<div style={{color:L?"#7a5010":"#b09050",fontSize:"11px",fontStyle:"italic"}}>Sin búnkeres registrados</div>}
+          </div>
+        )}
+      </div>
+      {/* ── FIN BÚNKER ── */}
+
+      {/* ── PUTTS ── */}
+      <div style={{marginBottom:"12px"}}>
+        <label style={HL.lbl}>Putts <span style={{color:"#cf4040"}}>*</span></label>
+        <input style={{...bigInp,...HL.inp,fontSize:"22px",padding:"14px",textAlign:"center",fontWeight:"bold",...(!readonly&&(d.putts===undefined||d.putts===null||d.putts==="")?{borderColor:"#cf4040"}:{})}} type="number" min="0" max="8" placeholder="—" value={d.putts||""} disabled={readonly} onChange={e=>{upd("putts",e.target.value);}}/>
+      </div>
+      {/* Diagrama de putts */}
+      {(parseFloat(d.putts)>0)&&(
+        <PuttDiagram
+          putts={d.putts}
+          puttsDetalle={d.puttsDetalle||[]}
+          onChange={arr=>{const dist1=(arr[1]&&arr[1].dist)||'';onChange({...d,puttsDetalle:arr,distPutt1:dist1});}}
+          readonly={readonly}
+          lightMode={L}
+          gold={gold}
+          HL={HL}
+          smInp={smInp}
+        />
       )}
+      {/* ── FIN PUTTS ── */}
 
       {readonly&&hasNotes&&(
         <div style={{background:L?"#ede8dc":"#141210",border:`1px solid ${L?"#c8a84c":"#5a4a20"}`,borderRadius:"6px",padding:"12px",marginTop:"10px"}}>
@@ -1646,7 +2696,26 @@ function NewRound({user,onSave,onCancel,editRound}){
     for(const h of Object.keys(holes).sort((a,b)=>parseInt(a)-parseInt(b))){
       const hd=holes[h]||{};
       if(!parseInt(hd.shots)){avisos.push(`Hoyo ${h}: falta cantidad de golpes`);continue;}
-      if(parseInt(hd.putts)===""||hd.putts===""){avisos.push(`Hoyo ${h}: falta cantidad de putts`);}
+      // Validación coherencia total de golpes
+      {
+        const tA=hd.tirosAvance||[];
+        const tG=hd.tirosGreen||[];
+        const nA=tA.length;const nG=tG.length;
+        const nC=(hd.chipsDetalle||[]).length;
+        const nB=(hd.bunkersDetalle||[]).length;
+        const nP=parseInt(hd.putts)||0;
+        const nPen=parseInt(hd.penalties)||0;
+        const calc=nA+nG+nC+nB+nP+nPen;
+        const anotado=parseInt(hd.shots)||0;
+        if(calc>0&&anotado!==calc){
+          avisos.push(`Hoyo ${h}: anotaste ${anotado} golpes pero la app cuenta ${calc} (${nA} sal/av + ${nG} al green + ${nC} chip + ${nB} búnker + ${nP} putts + ${nPen} pen) — corregí el total o las penalidades [BLOQUEANTE]`);
+        }
+      }
+      if(hd.putts===undefined||hd.putts===null||hd.putts===""){avisos.push(`Hoyo ${h}: falta cantidad de putts`);}
+      else if(parseFloat(hd.putts)>0&&(!hd.distPutt1||hd.distPutt1==="")){avisos.push(`Hoyo ${h}: falta distancia del primer putt`);}
+      const tirosA=hd.tirosAvance||[];
+      if(tirosA.length===0){avisos.push(`Hoyo ${h}: falta al menos un tiro de salida o avance`);}
+      else{tirosA.forEach((t,i)=>{if(!t.palo)avisos.push(`Hoyo ${h} salida ${i+1}: falta palo`);if(!t.zonaTerm)avisos.push(`Hoyo ${h} salida ${i+1}: falta zona donde terminó`);});}
       const par=parseInt(hd.par);
       const tirosG=hd.tirosGreen||[];
       if(par>=4){
@@ -1665,19 +2734,42 @@ function NewRound({user,onSave,onCancel,editRound}){
           if(!t.resultado&&(t.dist||t.palo))avisos.push(`Hoyo ${h} tiro ${i+1}: falta resultado`);
         });
       }
-      // Nuevas validaciones: corto/largo/lateral y chip/bunker
+      // Validaciones: corto/largo/lateral y chip/bunker cruzados
       tirosG.forEach((t,i)=>{
         if(["corto","largo","lateral"].includes(t.resultado)&&!tirosG[i+1])
-          avisos.push(`Hoyo ${h} tiro ${i+1}: resultado ${t.resultado} — falta el tiro siguiente`);
-        if(t.resultado==="chip"&&!(parseInt(hd.chips)>0))
-          avisos.push(`Hoyo ${h} tiro ${i+1}: resultado chip — completá el contador de chips`);
-        if(t.resultado==="bunker"&&!(parseInt(hd.bunker)>0))
-          avisos.push(`Hoyo ${h} tiro ${i+1}: resultado bunker — completá el contador de búnker`);
+          avisos.push(`Hoyo ${h} tiro ${i+1}: quedó ${t.resultado} — falta el tiro siguiente al green`);
+        if(t.resultado==="chip"){
+          if(!((hd.chipsDetalle||[]).length>0))
+            avisos.push(`Hoyo ${h} tiro ${i+1}: resultado chip — falta completar el contador de chips`);
+          if((hd.bunkersDetalle||[]).length>0)
+            avisos.push(`Hoyo ${h} tiro ${i+1}: resultado chip pero el contador de búnker tiene datos — ¿confundiste?`);
+        }
+        if(t.resultado==="bunker"){
+          if(!((hd.bunkersDetalle||[]).length>0))
+            avisos.push(`Hoyo ${h} tiro ${i+1}: resultado búnker — falta completar el contador de búnker`);
+          // Si algún búnker terminó en "Zona chip", esperamos chip registrado
+          const bunkerTerminoEnChip=(hd.bunkersDetalle||[]).some(b=>b.ndDondeB==="Zona chip");
+          if(bunkerTerminoEnChip&&!((hd.chipsDetalle||[]).length>0))
+            avisos.push(`Hoyo ${h}: la sacada de búnker terminó en zona chip — falta completar el contador de chips`);
+          // Solo es contradicción si NINGÚN búnker terminó en zona chip
+          if(!bunkerTerminoEnChip&&(hd.chipsDetalle||[]).length>0)
+            avisos.push(`Hoyo ${h} tiro ${i+1}: resultado búnker pero el contador de chips tiene datos — ¿confundiste?`);
+        }
       });
     }
-    if(avisos.length){
-      const msg="⚠️ Datos incompletos:\n• "+avisos.slice(0,6).join("\n• ")+(avisos.length>6?`\n• ...y ${avisos.length-6} más`:"");
+    const bloqueantes=avisos.filter(a=>a.includes("confundiste")||a.includes("falta completar el contador")||a.includes("[BLOQUEANTE]"));
+    const suaves=avisos.filter(a=>!bloqueantes.includes(a));
+    if(bloqueantes.length){
+      const msg="🚫 No se puede guardar:\n\n• "+bloqueantes.map(a=>a.replace(" [BLOQUEANTE]","")).join("\n• ");
+      setErr(msg);
+      window.alert(msg);
+      return;
+    }
+    if(suaves.length){
+      const msg="⚠️ Datos incompletos:\n\n• "+suaves.slice(0,8).join("\n• ")+(suaves.length>8?`\n• ...y ${suaves.length-8} más`:"");
+      setErr(msg);
       if(!window.confirm(msg+"\n\n¿Guardar de todas formas?"))return;
+      setErr("");
     }
     setSaving(true);
     try{
@@ -2788,8 +3880,8 @@ function ClaseActivaPanel({clase,clases,selJ,setSelJ,selH,setSelH,subTab,setSubT
     for(let i=0;i<tirosG.length;i++){
       const t=tirosG[i];
       if(["corto","largo","lateral"].includes(t.resultado)&&!tirosG[i+1])return "error";
-      if(t.resultado==="chip"&&!(parseInt(hd.chips)>0))return "error";
-      if(t.resultado==="bunker"&&!(parseInt(hd.bunker)>0))return "error";
+      if(t.resultado==="chip"&&!((hd.chipsDetalle||[]).length>0))return "error";
+      if(t.resultado==="bunker"&&!((hd.bunkersDetalle||[]).length>0))return "error";
     }
     return true;
   }
