@@ -919,7 +919,7 @@ function Auth({onLogin}){
 //   LL=Largo Izq, LC=Largo Centro, LD=Largo Der
 const ZONE_KEYS=["CL","CC","CD","ML","CTR","MD","LL","LC","LD"];
 const ZONE_LABELS={CL:"C.Izq",CC:"Corto",CD:"C.Der",ML:"M.Izq",CTR:"Centro",MD:"M.Der",LL:"L.Izq",LC:"Largo",LD:"L.Der"};
-const ZONE_LABELS_PIN={...ZONE_LABELS,CTR:"Bandera"};
+const ZONE_LABELS_PIN={...ZONE_LABELS}; // el centro dice siempre "Centro" (la bandera solo se dibuja en el selector de posición de bandera)
 // Opciones extendidas chip/búnker para zona errada/no deseada
 const CHIP_ZONES=["Chip frontal","Chip fondo","Chip lateral izq","Chip lateral der"];
 const BUNKER_ZONES=["Búnker frontal","Búnker fondo","Búnker lateral izq","Búnker lateral der"];
@@ -928,7 +928,7 @@ function toggleArr(arr,val,max){const a=arr||[];return a.includes(val)?a.filter(
 // GreenZoneSelector con soporte para zonas extendidas (chip/búnker)
 // showExtended=true añade filas de chip y búnker como opciones elegibles dentro del mismo value/onChange
 // pinLabel=true muestra "Bandera" en el centro en lugar de "Centro"
-function GreenZoneSelector({value,onChange,multi=false,maxSel=4,lightMode=false,label="",size="md",showExtended=false,pinLabel=false}){
+function GreenZoneSelector({value,onChange,multi=false,maxSel=4,lightMode=false,label="",size="md",showExtended=false,pinLabel=false,flagMode=false}){
   const L=lightMode;
   const gold="#C9A84C";
   const sm=size==="sm";
@@ -976,7 +976,8 @@ function GreenZoneSelector({value,onChange,multi=false,maxSel=4,lightMode=false,
                   gap:"2px",transition:"all 0.15s",
                   opacity:(!sel&&multi&&selected.length>=maxSel)?0.4:1,
                 }}>
-                  <span style={{fontSize,color:sel?"#1a1612":L?"#5a3010":"#b09050",fontWeight:sel?"bold":"normal",lineHeight:1,textAlign:"center",letterSpacing:"0px"}}>{labels[z]}</span>
+                  {flagMode&&sel&&<span style={{fontSize:sm?"16px":"18px",lineHeight:1}}>🚩</span>}
+                  <span style={{fontSize:(flagMode&&sel)?"8px":fontSize,color:sel?"#1a1612":L?"#5a3010":"#b09050",fontWeight:sel?"bold":"normal",lineHeight:1,textAlign:"center",letterSpacing:"0px"}}>{labels[z]}</span>
                 </button>
               );
             })}
@@ -2031,8 +2032,22 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
           const supPre=supFromPrev(prev);
           upd("tirosAvance",[...tiros,{palo:"",superficie:supPre,supPreLlenada:supPre,asientoTee:"",asiento:[],zonaEleg:"",zonaErrada:[],zonaTerm:"",ndSinPen:[],ndConPen:"",ndDist:"",tipoGolpe:"",vuelo:[],distEsp:"",distAlc:"",nota:""}]);
         }
+        // Cambio de superficie en un avance: actualiza este tiro y corrige el resultado de superficie del tiro anterior (todo en una sola actualización)
+        function cambiarSupTiro(i,nueva){
+          const nt=[...tiros];
+          nt[i]={...nt[i],superficie:nueva,supCambiada:false};
+          if(i>0){
+            const prev={...nt[i-1]};
+            if(nueva&&nt[i].supPreLlenada&&nueva!==nt[i].supPreLlenada) prev.supResultado=nueva;
+            else delete prev.supResultado;
+            nt[i-1]=prev;
+          }
+          upd("tirosAvance",nt);
+        }
         function updTiroA(i,k,v){
           const nt=[...tiros];nt[i]={...nt[i],[k]:v};
+          // Si el jugador cambia el resultado de este tiro, la corrección manual de superficie queda sin efecto
+          if(["zonaTerm","zonaEleg","zonaErradaFinal","zonaErrada","ndConPen","ndSinPen"].includes(k)&&nt[i].supResultado){const{supResultado,...resto}=nt[i];nt[i]=resto;}
           upd("tirosAvance",nt);
           // Recalcular superficie sugerida para tiro al green cuando cambia algo relevante
           const camposRel=["zonaTerm","zonaEleg","zonaErradaFinal","zonaErrada","ndConPen","ndSinPen"];
@@ -2120,6 +2135,7 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
                       </span>
                       {!isFirst&&<button style={{...HL.btn("d"),padding:"4px 10px",fontSize:"11px"}} onClick={()=>removeTiroA(i)}>✕</button>}
                     </div>
+                    {t.supResultado&&<div style={{fontSize:"11px",color:L?"#5a7a30":"#8aaa50",marginBottom:"8px"}}>✏️ Superficie de llegada corregida a: <strong>{SUPERF_LABEL[t.supResultado]||t.supResultado}</strong></div>}
 
                     {/* Superficie — solo para avances */}
                     {!isFirst&&(()=>{
@@ -2165,12 +2181,9 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
                               {sup&&<div style={{fontSize:"11px",color:L?"#7a5010":"#9a8040",marginBottom:"6px"}}>Superficie actual: <strong style={{color:gold}}>{SUPERF_LABEL[sup]||sup}</strong> — elegí la correcta:</div>}
                               <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
                                 {SUPERF_AVANCE.map(s=>(
-                                  <button key={s} style={{...HL.btn(sup===s?"p":"g"),padding:"8px 10px",fontSize:"12px",flex:1,border:!sup?"1px solid #cf4040":undefined}} onClick={()=>{
-                                    updTiroA(i,"superficie",s);
-                                    updTiroA(i,"supCambiada",false);
-                                  }}>{SUPERF_LABEL[s]}</button>
+                                  <button key={s} style={{...HL.btn(sup===s?"p":"g"),padding:"8px 10px",fontSize:"12px",flex:1,border:!sup?"1px solid #cf4040":undefined}} onClick={()=>cambiarSupTiro(i,s)}>{SUPERF_LABEL[s]}</button>
                                 ))}
-                                <button style={{...HL.btn(sup==="otro"?"p":"g"),padding:"8px 10px",fontSize:"12px"}} onClick={()=>{updTiroA(i,"superficie",sup==="otro"?"":"otro");updTiroA(i,"supCambiada",false);}}>Otro</button>
+                                <button style={{...HL.btn(sup==="otro"?"p":"g"),padding:"8px 10px",fontSize:"12px"}} onClick={()=>cambiarSupTiro(i,sup==="otro"?"":"otro")}>Otro</button>
                               </div>
                             </div>
                           );
@@ -2500,6 +2513,7 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
           <div style={{marginBottom:"10px"}}>
             <GreenZoneSelector
               label="Posición de bandera"
+              flagMode={true}
               value={d.flagPos||null}
               onChange={v=>upd("flagPos",v)}
               multi={false}
