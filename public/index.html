@@ -16,6 +16,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
+html,body{overflow-anchor:none}
 body{background:#0f0d0a;font-family:Georgia,'Times New Roman',serif;color:#f5ead0}
 input,select,textarea{font-family:Georgia,'Times New Roman',serif}
 input[type=number]::-webkit-inner-spin-button{opacity:1}
@@ -1482,14 +1483,14 @@ function GreenDiagram({selected,onToggle,readonly,lightMode,gold,maxSel=1,size=1
     {id:"largaCen",  col:1,row:0,label:"Larga"},
     {id:"largaDer",  col:2,row:0,label:"Larga\nDer"},
     {id:"izq",       col:0,row:1,label:"Izq"},
-    {id:"hole",      col:1,row:1,label:"🏳️",isHole:true},
+    {id:"centro",    col:1,row:1,label:"🏳️",isHole:true},
     {id:"der",       col:2,row:1,label:"Der"},
     {id:"cortaIzq",  col:0,row:2,label:"Corta\nIzq"},
     {id:"cortaCen",  col:1,row:2,label:"Corta"},
     {id:"cortaDer",  col:2,row:2,label:"Corta\nDer"},
   ];
   function handleClick(z){
-    if(readonly||z.isHole)return;
+    if(readonly)return;
     onToggle(z.id);
   }
   return(
@@ -1504,7 +1505,7 @@ function GreenDiagram({selected,onToggle,readonly,lightMode,gold,maxSel=1,size=1
         const fill=isHole?(L?"#2a6a2a":"#1a4a1a"):sel?gcSel:gc;
         const lines=z.label.split("\n");
         return(
-          <g key={z.id} onClick={()=>handleClick(z)} style={{cursor:isHole||readonly?"default":"pointer"}}>
+          <g key={z.id} onClick={()=>handleClick(z)} style={{cursor:readonly?"default":"pointer"}}>
             {/* Cell background — only show border lines, not rect fill (green shows through) */}
             {sel&&<rect x={x+1} y={y+1} width={cw-2} height={ch-2} fill={gcSel} rx="3" opacity="0.85"/>}
             {/* Grid lines */}
@@ -1513,7 +1514,7 @@ function GreenDiagram({selected,onToggle,readonly,lightMode,gold,maxSel=1,size=1
             {/* Hole: flag */}
             {isHole&&(
               <>
-                <circle cx={x+cw/2} cy={y+ch/2} r={Math.min(cw,ch)*0.38} fill={L?"#2a6a2a":"#163a16"} stroke={strokeC} strokeWidth="1.2"/>
+                <circle cx={x+cw/2} cy={y+ch/2} r={Math.min(cw,ch)*0.38} fill={sel?gcSel:(L?"#2a6a2a":"#163a16")} stroke={sel?gold:strokeC} strokeWidth={sel?"2.5":"1.2"}/>
                 <line x1={x+cw/2} y1={y+ch/2+Math.min(cw,ch)*0.28} x2={x+cw/2} y2={y+ch/2-Math.min(cw,ch)*0.28} stroke={L?"#f5ead0":"#f5ead0"} strokeWidth="1.5"/>
                 <polygon points={`${x+cw/2},${y+ch/2-Math.min(cw,ch)*0.28} ${x+cw/2+Math.min(cw,ch)*0.18},${y+ch/2-Math.min(cw,ch)*0.14} ${x+cw/2},${y+ch/2}`} fill={gold}/>
                 <circle cx={x+cw/2} cy={y+ch/2+Math.min(cw,ch)*0.22} r={Math.min(cw,ch)*0.06} fill={L?"#c0e0c0":"#a0c8a0"}/>
@@ -1638,7 +1639,27 @@ function PuttDiagram({putts,puttsDetalle,onChange,readonly,lightMode,gold,HL,smI
 }
 // ─────────────────────────────────────────────────────────────────
 
-function HoleCard({hole,data,onChange,readonly,lightMode,username}){
+function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
+  // Mantiene la posición del scroll al editar: evita que el navegador "salte" a otro hoyo cuando cambia el alto del contenido
+  const onChange=d=>{
+    const sy=window.scrollY;
+    onChangeRaw(d);
+    const fix=()=>{if(Math.abs(window.scrollY-sy)>2)window.scrollTo({top:sy,behavior:"instant"});};
+    requestAnimationFrame(()=>{fix();requestAnimationFrame(()=>{fix();setTimeout(fix,60);});});
+  };
+  // Al abrir/cerrar secciones, mantiene el botón tocado en el mismo lugar de la pantalla
+  const keepPos=(e,fn)=>{
+    const el=e.currentTarget;
+    const top0=el.getBoundingClientRect().top;
+    fn();
+    const fix=()=>{
+      if(!el.isConnected)return;
+      const dy=el.getBoundingClientRect().top-top0;
+      if(Math.abs(dy)>1)window.scrollBy({top:dy,behavior:"instant"});
+    };
+    requestAnimationFrame(()=>{fix();requestAnimationFrame(fix);});
+    setTimeout(fix,80);
+  };
   const [open,setOpen]=useState(false);
   const [recStatus,setRecStatus]=useState("idle");
   const [openTA,setOpenTA]=useState(false);
@@ -2072,7 +2093,7 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
 
         return(
           <div style={{marginBottom:"14px"}}>
-            <button onClick={()=>{setOpenTA(o=>!o);setOpenTG(false);setOpenChip(false);setOpenBunker(false);}} style={{
+            <button onClick={e=>keepPos(e,()=>{setOpenTA(o=>!o);setOpenTG(false);setOpenChip(false);setOpenBunker(false);})} style={{
               background:L?"#e8e0d0":"#2d2720",color:L?"#5a3010":"#f5ead0",
               border:`1px solid ${incomplete>0?"#c07030":L?"#c8a84c":"#7a6030"}`,
               borderRadius:"6px",padding:"10px 14px",fontSize:"13px",cursor:"pointer",
@@ -2238,7 +2259,7 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
                         <input style={{...HL.inp,fontSize:"14px"}} type="number" min="0" step="1" placeholder="ej: 220" value={t.distEsp||""} onChange={e=>updTiroA(i,"distEsp",e.target.value)}/>
                       </div>
                       <div style={{marginTop:"8px"}}>
-                        <label style={HL.lbl}>Vuelo elegido <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(tipo + altura, hasta 2)</span></label>
+                        <label style={HL.lbl}>Vuelo elegido <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(tipo + altura, hasta 1)</span></label>
                         {(()=>{
                           const arrV=t.vueloEleg||[];
                           const selTipo=t.vueloElegSel||"";
@@ -2246,7 +2267,7 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
                             <div style={{display:"flex",gap:"4px",flexWrap:"wrap",marginBottom:"5px"}}>
                               {VUELO_TIPO.map(([k,lbl])=>{
                                 const yaEleg=arrV.some(v=>v.startsWith(k+"|"));
-                                return <button key={k} style={{...HL.btn(selTipo===k?"p":yaEleg?"d":"g"),padding:"5px 8px",fontSize:"11px",opacity:(!yaEleg&&arrV.length>=2&&selTipo!==k)?0.4:1}} onClick={()=>updTiroA(i,"vueloElegSel",selTipo===k?"":k)}>{lbl}</button>;
+                                return <button key={k} style={{...HL.btn((selTipo===k||yaEleg)?"p":"g"),padding:"5px 8px",fontSize:"11px"}} onClick={()=>updTiroA(i,"vueloElegSel",selTipo===k?"":k)}>{lbl}</button>;
                               })}
                             </div>
                             {selTipo&&(
@@ -2256,9 +2277,9 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
                                   {VUELO_ALT.map(([k,lbl])=>{
                                     const val=`${selTipo}|${k}`;
                                     const sel=arrV.includes(val);
-                                    return <button key={k} style={{...HL.btn(sel?"p":"g"),flex:1,padding:"6px",fontSize:"12px",opacity:(!sel&&arrV.length>=2)?0.4:1}} onClick={()=>{
-                                      const sinEste=arrV.filter(v=>!v.startsWith(selTipo+"|"));
-                                      const nuevo=sel?sinEste:toggleArr(sinEste,val,2);
+                                    return <button key={k} style={{...HL.btn(sel?"p":"g"),flex:1,padding:"6px",fontSize:"12px"}} onClick={()=>{
+                                      // Máximo 1: elegir otra opción reemplaza la anterior; tocar la elegida la quita
+                                      const nuevo=sel?[]:[val];
                                       const nt=[...tiros];
                                       nt[i]={...nt[i],vueloEleg:nuevo,vueloElegSel:""};
                                       upd("tirosAvance",nt);
@@ -2345,7 +2366,7 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
                                 <div style={{display:"flex",gap:"4px",flexWrap:"wrap",marginBottom:"5px"}}>
                                   {VUELO_TIPO.map(([k,lbl])=>{
                                     const yaEleg=arrV.some(v=>v.startsWith(k+"|"));
-                                    return <button key={k} style={{...HL.btn(selTipoO===k?"p":yaEleg?"d":"g"),padding:"5px 8px",fontSize:"11px",opacity:(!yaEleg&&arrV.length>=2&&selTipoO!==k)?0.4:1}} onClick={()=>updTiroA(i,"vueloObtSel",selTipoO===k?"":k)}>{lbl}</button>;
+                                    return <button key={k} style={{...HL.btn((selTipoO===k||yaEleg)?"p":"g"),padding:"5px 8px",fontSize:"11px"}} onClick={()=>updTiroA(i,"vueloObtSel",selTipoO===k?"":k)}>{lbl}</button>;
                                   })}
                                 </div>
                                 {selTipoO&&(
@@ -2355,9 +2376,10 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
                                       {VUELO_ALT.map(([k,lbl])=>{
                                         const val=`${selTipoO}|${k}`;
                                         const sel=arrV.includes(val);
-                                        return <button key={k} style={{...HL.btn(sel?"p":"g"),flex:1,padding:"6px",fontSize:"12px",opacity:(!sel&&arrV.length>=2)?0.4:1}} onClick={()=>{
+                                        return <button key={k} style={{...HL.btn(sel?"p":"g"),flex:1,padding:"6px",fontSize:"12px"}} onClick={()=>{
+                                          // Hasta 2: si ya hay 2, la nueva reemplaza a la más antigua
                                           const sinEste=arrV.filter(v=>!v.startsWith(selTipoO+"|"));
-                                          const nuevo=sel?sinEste:toggleArr(sinEste,val,2);
+                                          const nuevo=sel?sinEste:[...sinEste,val].slice(-2);
                                           const nt=[...tiros];
                                           nt[i]={...nt[i],vueloObt:nuevo,vueloObtSel:""};
                                           upd("tirosAvance",nt);
@@ -2460,7 +2482,7 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
       {/* ── TIRO AL GREEN desplegable ── */}
       <div style={{marginBottom:"12px"}}>
         {!readonly
-          ?<button onClick={()=>{setOpenTG(o=>!o);setOpenTA(false);setOpenChip(false);setOpenBunker(false);}} style={{
+          ?<button onClick={e=>keepPos(e,()=>{setOpenTG(o=>!o);setOpenTA(false);setOpenChip(false);setOpenBunker(false);})} style={{
               background:L?"#e8e0d0":"#2d2720",color:L?"#5a3010":"#f5ead0",
               border:`1px solid ${L?"#c8a84c":"#7a6030"}`,
               borderRadius:"6px",padding:"10px 14px",fontSize:"13px",cursor:"pointer",
@@ -2571,7 +2593,7 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
       {/* ── CHIP desplegable ── */}
       <div style={{marginBottom:"12px"}}>
         {!readonly
-          ?<button onClick={()=>{setOpenChip(o=>!o);setOpenTA(false);setOpenTG(false);setOpenBunker(false);}} style={{
+          ?<button onClick={e=>keepPos(e,()=>{setOpenChip(o=>!o);setOpenTA(false);setOpenTG(false);setOpenBunker(false);})} style={{
               background:L?"#e8e0d0":"#2d2720",color:L?"#5a3010":"#f5ead0",
               border:`1px solid ${chipsDetalle.length>0?gold:L?"#c8a84c":"#7a6030"}`,
               borderRadius:openChip?"6px 6px 0 0":"6px",padding:"10px 14px",fontSize:"13px",cursor:"pointer",
@@ -2604,7 +2626,7 @@ function HoleCard({hole,data,onChange,readonly,lightMode,username}){
       {/* ── BÚNKER desplegable ── */}
       <div style={{marginBottom:"12px"}}>
         {!readonly
-          ?<button onClick={()=>{setOpenBunker(o=>!o);setOpenTA(false);setOpenTG(false);setOpenChip(false);}} style={{
+          ?<button onClick={e=>keepPos(e,()=>{setOpenBunker(o=>!o);setOpenTA(false);setOpenTG(false);setOpenChip(false);})} style={{
               background:L?"#e8e0d0":"#2d2720",color:L?"#5a3010":"#f5ead0",
               border:`1px solid ${bunkersDetalle.length>0?gold:L?"#c8a84c":"#7a6030"}`,
               borderRadius:openBunker?"6px 6px 0 0":"6px",padding:"10px 14px",fontSize:"13px",cursor:"pointer",
@@ -6386,4 +6408,3 @@ ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
 </script>
 </body>
 </html>
-
