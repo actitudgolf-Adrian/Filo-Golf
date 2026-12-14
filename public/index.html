@@ -1135,7 +1135,7 @@ function TiroGreenDetalle({t,i,updTiro,updTiroObj,tirosG,upd,lightMode,username,
             {(()=>{
               // Si el jugador no tocó manualmente la superficie, usar la sugerida del último avance
               const supEfectiva=t.supGreenManual?t.supGreen:(supSugerida||t.supGreen||"");
-              const SUP_LABELS=[["fairwayCentro","Fairway centro"],["fairwayDer","Fairway der"],["fairwayIzq","Fairway izq"],["roughDer","Rough der"],["roughIzq","Rough izq"],["agua","Trampa de agua"],["crossBunker","Cross búnker"],["bunker","Búnker"],["otro","Otro"]];
+              const SUP_LABELS=[["fairwayCentro","Fairway centro"],["fairwayDer","Fairway der"],["fairwayIzq","Fairway izq"],["roughDer","Rough der"],["roughIzq","Rough izq"],["agua","Trampa de agua"],["crossBunker","Cross búnker"],["bunker","Búnker"],["teeCentro","Tee de salida centro"],["teeDer","Tee de salida der"],["teeIzq","Tee de salida izq"],["otro","Otro"]];
               return(<>
                 <label style={HL.lbl}>
                   Superficie
@@ -1685,6 +1685,15 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
   const L=lightMode||false;
   const d=data||{shots:"",putts:"",chips:0,bunker:0,tirosGreen:[],par:"",dist:"",hcpIdx:"",distPutt1:"",salida:"",zones:{},note:""};
   const upd=(k,v)=>onChange({...d,[k]:v});
+  // Precarga las notas por zona del perfil en un hoyo nuevo (copia: editarlas acá no cambia el perfil)
+  useEffect(()=>{
+    if(readonly||d.zonesSeeded||d.shots||Object.values(d.zones||{}).some(Boolean))return;
+    const np=lsGet("notas:"+username)||{};
+    const seeded={};
+    ZONES.forEach(z=>{if(np[z])seeded[z]=np[z];});
+    onChange({...d,zones:Object.keys(seeded).length?seeded:(d.zones||{}),zonesSeeded:true});
+  // eslint-disable-next-line
+  },[]);
   const updZ=(z,v)=>onChange({...d,zones:{...d.zones,[z]:v}});
   // Chip helpers
   const chipsDetalle=d.chipsDetalle||[];
@@ -1840,12 +1849,6 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
       {open&&!readonly&&(
         <div style={HL.inner}>
           <div style={{fontSize:"10px",color:gold,letterSpacing:"2px",textTransform:"uppercase",marginBottom:"12px"}}>Anotaciones — Hoyo {hole}</div>
-          <label style={HL.lbl}>Tiro de salida (opcional)</label>
-          <div style={{display:"flex",gap:"8px",marginBottom:"12px"}}>
-            {["Fairway","Rough","Penalidad"].map(op=>(
-              <button key={op} style={{...HL.btn(d.salida===op?"p":"g"),flex:1,padding:"10px 4px",fontSize:"13px"}} onClick={()=>upd("salida",d.salida===op?"":op)}>{op}</button>
-            ))}
-          </div>
           {ZONES.map(z=>(
             <div key={z} style={{marginBottom:"10px"}}>
               <div style={{display:"flex",alignItems:"center",gap:"8px",marginBottom:"4px"}}>
@@ -1929,7 +1932,7 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
                 <input style={{...bigInp,...HL.inp,fontSize:"22px",padding:"14px",textAlign:"center",fontWeight:"bold",...(!readonly&&!d.shots?{borderColor:"#cf4040"}:mismatch?{borderColor:"#c07030"}:{})}} type="number" min="1" max="20" placeholder="—" value={d.shots||""} disabled={readonly} onChange={e=>upd("shots",e.target.value)}/>
               </div>
               <div>
-                <label style={HL.lbl}>Penalidades</label>
+                <label style={HL.lbl}>Golpes de penalidad</label>
                 <input style={{...bigInp,...HL.inp,fontSize:"22px",padding:"14px",textAlign:"center",fontWeight:"bold"}} type="number" min="0" max="10" placeholder="0" value={d.penalties===undefined||d.penalties===""?"":d.penalties} disabled={readonly} onChange={e=>upd("penalties",e.target.value===""?"":parseInt(e.target.value)||0)}/>
               </div>
             </div>
@@ -1968,6 +1971,9 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
         const ASIENTO_ROUGH_PAST=["Pasto a favor","Pasto en contra","Pasto neutro"];
         const SUPERF_AVANCE=["tee","fairway","rough","crossbunker"];
         const SUPERF_LABEL={tee:"Tee de salida",fairway:"Fairway",rough:"Rough",crossbunker:"Cross búnker"};
+        // Misma lista que el tiro al green + Tee de salida. [texto, superficie base que usa la app]
+        const SUPERF_CAMBIO=[["Fairway centro","fairway"],["Fairway der","fairway"],["Fairway izq","fairway"],["Rough der","rough"],["Rough izq","rough"],["Trampa de agua","otro"],["Cross búnker","crossbunker"],["Búnker","otro"],["Tee de salida","tee"],["Otro","otro"]];
+        const supTextoDe=(t,sup)=>t.supDetalle||SUPERF_LABEL[sup]||(sup==="otro"?"Otro":sup);
         const ZONA_ERRADA_BASE=[
           "Fairway Centro","F. Izquierda","Rough izq",
           "F. Derecha","Rough der",
@@ -2042,7 +2048,7 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
           return "";
         }
         // Opciones de superficie post-penalidad
-        const SUPERF_PEN=["Fairway izq","Fairway centro","Fairway der","Rough izq","Rough der","Otro"];
+        const SUPERF_PEN=["Tee de salida","Fairway izq","Fairway centro","Fairway der","Rough izq","Rough der","Otro"];
 
         function addTiroAvance(){
           if(tiros.length>=10)return;
@@ -2055,9 +2061,10 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
           upd("tirosAvance",[...tiros,{palo:"",superficie:supPre,supPreLlenada:supPre,asientoTee:"",asiento:[],zonaEleg:"",zonaErrada:[],zonaTerm:"",ndSinPen:[],ndConPen:"",ndDist:"",tipoGolpe:"",vuelo:[],distEsp:"",distAlc:"",nota:""}]);
         }
         // Cambio de superficie en un avance: actualiza este tiro y corrige el resultado de superficie del tiro anterior (todo en una sola actualización)
-        function cambiarSupTiro(i,nueva){
+        function cambiarSupTiro(i,nueva,detalle){
           const nt=[...tiros];
           nt[i]={...nt[i],superficie:nueva,supCambiada:false};
+          if(nueva&&detalle)nt[i].supDetalle=detalle; else delete nt[i].supDetalle;
           if(i>0){
             const prev={...nt[i-1]};
             if(nueva&&nt[i].supPreLlenada&&nueva!==nt[i].supPreLlenada) prev.supResultado=nueva;
@@ -2188,7 +2195,7 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
                                   background:`linear-gradient(135deg,${gold},#a8822a)`,
                                   color:"#1a1612",fontWeight:"bold",borderRadius:"6px",
                                   padding:"8px 14px",fontSize:"12px"
-                                }}>{SUPERF_LABEL[sup]||sup}</span>
+                                }}>{supTextoDe(t,sup)}</span>
                                 <button style={{
                                   background:"transparent",border:`1px solid ${L?"#c8a84c":"#5a4a20"}`,
                                   borderRadius:"6px",padding:"7px 12px",fontSize:"11px",cursor:"pointer",
@@ -2200,12 +2207,12 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
                           // Mostrar todos los botones para elegir (modo cambio)
                           return(
                             <div>
-                              {sup&&<div style={{fontSize:"11px",color:L?"#7a5010":"#9a8040",marginBottom:"6px"}}>Superficie actual: <strong style={{color:gold}}>{SUPERF_LABEL[sup]||sup}</strong> — elegí la correcta:</div>}
+                              {sup&&<div style={{fontSize:"11px",color:L?"#7a5010":"#9a8040",marginBottom:"6px"}}>Superficie actual: <strong style={{color:gold}}>{supTextoDe(t,sup)}</strong> — elegí la correcta:</div>}
                               <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
-                                {SUPERF_AVANCE.map(s=>(
-                                  <button key={s} style={{...HL.btn(sup===s?"p":"g"),padding:"8px 10px",fontSize:"12px",flex:1,border:!sup?"1px solid #cf4040":undefined}} onClick={()=>cambiarSupTiro(i,s)}>{SUPERF_LABEL[s]}</button>
-                                ))}
-                                <button style={{...HL.btn(sup==="otro"?"p":"g"),padding:"8px 10px",fontSize:"12px"}} onClick={()=>cambiarSupTiro(i,sup==="otro"?"":"otro")}>Otro</button>
+                                {SUPERF_CAMBIO.map(([lbl,base])=>{
+                                  const selB=t.supDetalle?t.supDetalle===lbl:(sup===base&&(base==="tee"||base==="crossbunker"));
+                                  return <button key={lbl} style={{...HL.btn(selB?"p":"g"),padding:"8px 10px",fontSize:"12px",border:!sup?"1px solid #cf4040":undefined}} onClick={()=>selB?cambiarSupTiro(i,""):cambiarSupTiro(i,base,lbl)}>{lbl}</button>;
+                                })}
                               </div>
                             </div>
                           );
@@ -2214,8 +2221,11 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
                       );
                     })()}
 
+                    {sup==="tee"&&i>0&&t.supDetalle==="Tee de salida"&&(
+                      <div style={{fontSize:"11px",color:"#e09040",marginBottom:"8px"}}>⚠ Se vuelve a jugar desde el tee: se interpreta que el tiro anterior terminó en penalidad. Revisá el campo de golpes de penalidad.</div>
+                    )}
                     {/* Asiento tee (tiro 1 y avances en tee) */}
-                    {sup==="tee"&&(
+                    {(sup==="tee"||((t.superficie==="penalidad"||t.supPreLlenada==="penalidad")&&t.supPenPos==="Tee de salida"))&&(
                       <div style={{marginBottom:"10px"}}>
                         <label style={HL.lbl}>Asiento de pelota</label>
                         <div style={{display:"flex",gap:"6px"}}>
@@ -2560,8 +2570,8 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
             </div>
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"8px",marginBottom:"8px"}}>
               <div>
-                <label style={HL.lbl}>Dist (yds) <span style={{color:"#cf4040"}}>*</span></label>
-                <input style={{...smInp,...HL.inp,fontSize:"16px",padding:"11px",textAlign:"center",...(!readonly&&!t.dist?{borderColor:"#cf4040"}:{})}} type="number" min="0" max="999" placeholder="—" value={t.dist||""} disabled={readonly} onChange={e=>updTiro(i,"dist",e.target.value)}/>
+                <label style={HL.lbl}>Distancia al centro del green (yds) <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal",textTransform:"none",letterSpacing:"0"}}>opcional</span></label>
+                <input style={{...smInp,...HL.inp,fontSize:"16px",padding:"11px",textAlign:"center"}} type="number" min="0" max="999" placeholder="—" value={t.dist||""} disabled={readonly} onChange={e=>updTiro(i,"dist",e.target.value)}/>
               </div>
               <div>
                 {readonly
@@ -2569,6 +2579,17 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
                   :<BagSelector value={t.palo||null} onChange={v=>updTiro(i,"palo",v||"")} username={username} lightMode={L} label={<>Palo <span style={{color:"#cf4040"}}>*</span></>} labelStyle={!t.palo?{borderColor:"#cf4040"}:{}}/>
                 }
               </div>
+            </div>
+            <div style={{marginBottom:"8px"}}>
+              <label style={HL.lbl}>Distancia buscada (yds) <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal",textTransform:"none",letterSpacing:"0"}}>mínimo – máximo · opcional</span></label>
+              <div style={{display:"grid",gridTemplateColumns:"1fr auto 1fr",gap:"8px",alignItems:"center"}}>
+                <input style={{...smInp,...HL.inp,fontSize:"16px",padding:"11px",textAlign:"center"}} type="number" min="0" max="999" placeholder="mín" value={t.distBuscMin||""} disabled={readonly} onChange={e=>updTiro(i,"distBuscMin",e.target.value)}/>
+                <span style={{color:L?"#7a5010":"#b09050"}}>–</span>
+                <input style={{...smInp,...HL.inp,fontSize:"16px",padding:"11px",textAlign:"center"}} type="number" min="0" max="999" placeholder="máx" value={t.distBuscMax||""} disabled={readonly} onChange={e=>updTiro(i,"distBuscMax",e.target.value)}/>
+              </div>
+              {!readonly&&t.distBuscMin&&t.distBuscMax&&parseFloat(t.distBuscMin)>parseFloat(t.distBuscMax)&&(
+                <div style={{fontSize:"11px",color:"#cf4040",marginTop:"3px"}}>⚠ El mínimo es mayor que el máximo</div>
+              )}
             </div>
             <label style={HL.lbl}>Resultado <span style={{color:"#cf4040"}}>*</span></label>
             <select value={t.resultado||""} disabled={readonly} onChange={e=>updTiro(i,"resultado",e.target.value)} style={{...HL.inp,fontSize:"14px",...(!readonly&&!t.resultado?{borderColor:"#cf4040"}:{})}}>
@@ -2828,7 +2849,8 @@ function NewRound({user,onSave,onCancel,editRound}){
         if(tirosG.length===0){avisos.push(`Hoyo ${h} (par ${par||"?"}): falta al menos un tiro al green`);}
         else{
           tirosG.forEach((t,i)=>{
-            if(!t.dist)avisos.push(`Hoyo ${h} tiro ${i+1}: falta distancia`);
+            if(!t.dist)avisos.push(`Hoyo ${h} tiro ${i+1}: falta distancia al centro del green`);
+            if(!t.distBuscMin||!t.distBuscMax)avisos.push(`Hoyo ${h} tiro ${i+1}: falta distancia buscada (mín–máx)`);
             if(!t.palo)avisos.push(`Hoyo ${h} tiro ${i+1}: falta palo`);
             if(!t.resultado)avisos.push(`Hoyo ${h} tiro ${i+1}: falta resultado (green/chip/búnker)`);
           });
@@ -3276,7 +3298,11 @@ function RoundDetail({round,onBack,coachView,onRoundUpdated}){
           </div>
         )}
 
-        {Array.from({length:count},(_,i)=>i+1).map(h=>{
+        {(()=>{
+          // Si la vuelta se jugó con hoyos sueltos (ej. 3 hoyos que no son 1-2-3), mostrar los hoyos realmente cargados
+          const ks=Object.keys(holes).map(Number).filter(n=>n>0).sort((a,b)=>a-b);
+          return (ks.length&&ks.some(k=>k>count))?ks:Array.from({length:count},(_,i)=>i+1);
+        })().map(h=>{
           const d=holes[h]||{};
           if(!editing){
             return(
@@ -4670,7 +4696,7 @@ th{background:#1a1612;color:#C9A84C;padding:7px 6px;text-align:center;font-size:
     <div><div style="font-size:11px;color:#b09050;text-transform:uppercase;letter-spacing:1px">Total</div><div style="font-size:26px;font-weight:bold;color:#1a1612">${total||"—"}</div></div>
     <div><div style="font-size:11px;color:#b09050;text-transform:uppercase;letter-spacing:1px">Neto (HCP ${hcpProp})</div><div style="font-size:26px;font-weight:bold;color:#6a4a1a">${neto??("—")}</div></div>
     <div><div style="font-size:11px;color:#b09050;text-transform:uppercase;letter-spacing:1px">Putts</div><div style="font-size:26px;font-weight:bold;color:#1a1612">${putts||"—"}</div></div>
-    <div><div style="font-size:11px;color:#b09050;text-transform:uppercase;letter-spacing:1px">Penalidades</div><div style="font-size:26px;font-weight:bold;color:${pen>0?"#c04040":"#1a1612"}">${pen||"0"}</div></div>
+    <div><div style="font-size:11px;color:#b09050;text-transform:uppercase;letter-spacing:1px">Golpes de penalidad</div><div style="font-size:26px;font-weight:bold;color:${pen>0?"#c04040":"#1a1612"}">${pen||"0"}</div></div>
   </div>
   <h3>Tarjeta de Puntaje</h3>
   <table><thead><tr>
