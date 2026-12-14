@@ -3592,6 +3592,19 @@ function Profile({user,onUpdate}){
   const [configs,setConfigs]=useState(()=>lsGet("configs:"+user.username)||{});
   const [bolsa,setBolsa]=useState(()=>lsGet("bolsa:"+user.username)||[]);
   const [msg,setMsg]=useState("");
+  const [recNota,setRecNota]=useState("idle");
+  function startVoiceNota(z){
+    if(!navigator.onLine){alert("📶 Sin conexión — el micrófono requiere internet.");return;}
+    if(!('webkitSpeechRecognition' in window||'SpeechRecognition' in window)){alert("⚠️ Reconocimiento de voz no disponible en este dispositivo.");return;}
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    const rec=new SR();
+    rec.lang="es-AR";rec.interimResults=false;rec.maxAlternatives=1;rec.continuous=false;
+    setRecNota(z);
+    const timeout=setTimeout(()=>{try{rec.stop();}catch(e){}setRecNota("error");setTimeout(()=>setRecNota("idle"),2000);},10000);
+    rec.onresult=e=>{clearTimeout(timeout);const txt=e.results[0][0].transcript;setNotas(n=>({...n,[z]:(n[z]||"")+(n[z]?" ":"")+txt}));setRecNota("done");setTimeout(()=>setRecNota("idle"),2000);};
+    rec.onerror=()=>{clearTimeout(timeout);setRecNota("error");setTimeout(()=>setRecNota("idle"),2000);};
+    rec.start();
+  }
 
   function togglePalo(palo){
     setBolsa(prev=>prev.includes(palo)?prev.filter(p=>p!==palo):[...prev,palo]);
@@ -3628,7 +3641,10 @@ function Profile({user,onUpdate}){
           <div style={{color:gold,fontSize:"12px",letterSpacing:"2px",textTransform:"uppercase",marginBottom:"12px"}}>Notas mentales de juego</div>
           {[...ZONES,"Nota general"].map(z=>(
             <div key={z} style={{marginBottom:"10px"}}>
-              <label style={S.lbl}>{z}</label>
+              <div style={{display:"flex",alignItems:"center",gap:"8px",marginBottom:"4px"}}>
+                <label style={{...S.lbl,marginBottom:0,flex:1}}>{z}</label>
+                {voiceBtn(recNota,z,()=>startVoiceNota(z),false)}
+              </div>
               <textarea style={{...S.inp,minHeight:"52px",resize:"vertical"}} placeholder={`Mi recordatorio para ${z.toLowerCase()}...`} value={notas[z]||""} onChange={e=>setNotas(n=>({...n,[z]:e.target.value}))}/>
             </div>
           ))}
