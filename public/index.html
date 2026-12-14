@@ -825,7 +825,15 @@ function Auth({onLogin}){
       // Usar el HCP local si es más reciente que Supabase (Supabase puede estar desactualizado por fallo previo)
       const hcpFinal=local&&local.hcp!=null?local.hcp:(sb?sb.hcp:18);
       const ud={username:s.username,name:s.name,hcp:hcpFinal||18,hcpT:(local&&local.hcpT)||s.hcpt||s.hcpT||"libre",isCoach:false,joinedAt:s.joined_at};
-      lsSet("session",ud);lsSet("user:"+u,{...ud,pass:f.pass});lsSet("pass:"+u,f.pass);onLogin(ud);
+      lsSet("session",ud);lsSet("user:"+u,{...ud,pass:f.pass});lsSet("pass:"+u,f.pass);
+      // Traer del perfil guardado en Supabase las notas por zona y la bolsa, si en este dispositivo todavía no están
+      if(sb){
+        const nl=lsGet("notas:"+u);
+        if((!nl||!Object.values(nl).some(Boolean))&&sb.notas&&Object.values(sb.notas).some(Boolean))lsSet("notas:"+u,sb.notas);
+        const bl=lsGet("bolsa:"+u);
+        if((!bl||bl.length===0)&&Array.isArray(sb.bolsa)&&sb.bolsa.length>0)lsSet("bolsa:"+u,sb.bolsa);
+      }
+      onLogin(ud);
     }catch(e){setErr("Error de conexión.");}
     finally{setBusy(false);}
   }
@@ -928,6 +936,13 @@ function toggleArr(arr,val,max){const a=arr||[];return a.includes(val)?a.filter(
 // GreenZoneSelector con soporte para zonas extendidas (chip/búnker)
 // showExtended=true añade filas de chip y búnker como opciones elegibles dentro del mismo value/onChange
 // pinLabel=true muestra "Bandera" en el centro en lugar de "Centro"
+// Un tiro de salida/avance "cargado" es el que tiene algún dato real (la superficie pre-llenada no cuenta)
+function tiroACargado(t){
+  if(!t)return false;
+  return !!(t.palo||t.zonaTerm||t.zonaEleg||(t.zonaErrada&&t.zonaErrada.length)||t.tipoGolpe||t.ndConPen||
+    (Array.isArray(t.ndSinPen)?t.ndSinPen.length:t.ndSinPen)||(t.vuelo&&t.vuelo.length)||(t.vueloEleg&&t.vueloEleg.length)||
+    (t.asiento&&t.asiento.length)||t.asientoTee||t.distEsp||t.distAlc||t.nota);
+}
 function GreenZoneSelector({value,onChange,multi=false,maxSel=4,lightMode=false,label="",size="md",showExtended=false,pinLabel=false,flagMode=false}){
   const L=lightMode;
   const gold="#C9A84C";
@@ -1897,7 +1912,8 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
         const manualPen=parseInt(d.penalties)||0;
         const penTotal=manualPen; // jugador confirma/corrige manualmente
         // Total calculado por la app
-        const nTirosA=tirosA.length||0;
+        // En par 3 la salida es opcional: si no se cargó nada, no cuenta como golpe
+        const nTirosA=parseInt(d.par)===3?tirosA.filter(tiroACargado).length:(tirosA.length||0);
         const nTirosG=tirosG.length||0;
         const nChips=(d.chipsDetalle||[]).length;
         const nBunker=(d.bunkersDetalle||[]).length;
@@ -1940,8 +1956,10 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
         // Tiro 1 siempre existe; tiros de avance se agregan hasta max 10
         const tirosRaw=d.tirosAvance||[];
         // Asegurar que siempre exista al menos el tiro 1
-        const tiros=tirosRaw.length>0?tirosRaw:[{palo:"",superficie:"tee",asientoTee:"",asiento:[],zonaEleg:"",zonaErrada:[],zonaTerm:"",ndSinPen:"",ndConPen:"",ndDist:"",tipoGolpe:"",nota:""}];
-        if(tirosRaw.length===0) upd("tirosAvance",tiros);
+        const esPar3=parseInt(d.par)===3;
+        // En par 3 la salida es opcional: no se crea sola. En los demás hoyos siempre existe el tiro 1.
+        const tiros=tirosRaw.length>0?tirosRaw:(esPar3?[]:[{palo:"",superficie:"tee",asientoTee:"",asiento:[],zonaEleg:"",zonaErrada:[],zonaTerm:"",ndSinPen:"",ndConPen:"",ndDist:"",tipoGolpe:"",nota:""}]);
+        if(tirosRaw.length===0&&!esPar3) upd("tirosAvance",tiros);
 
         const ASIENTO_TEE=["Con tee","Sin tee"];
         const ASIENTO_FAIRWAY=["Normal","Divot","Pelota sobre los pies","Pelota bajo los pies","Pie der más alto","Pie izq más alto","Otro"];
@@ -2028,6 +2046,10 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
 
         function addTiroAvance(){
           if(tiros.length>=10)return;
+          if(tiros.length===0){ // par 3 sin salida cargada: el primer tiro es la salida (desde el tee)
+            upd("tirosAvance",[{palo:"",superficie:"tee",asientoTee:"",asiento:[],zonaEleg:"",zonaErrada:[],zonaTerm:"",ndSinPen:[],ndConPen:"",ndDist:"",tipoGolpe:"",vuelo:[],distEsp:"",distAlc:"",nota:""}]);
+            return;
+          }
           const prev=tiros[tiros.length-1];
           const supPre=supFromPrev(prev);
           upd("tirosAvance",[...tiros,{palo:"",superficie:supPre,supPreLlenada:supPre,asientoTee:"",asiento:[],zonaEleg:"",zonaErrada:[],zonaTerm:"",ndSinPen:[],ndConPen:"",ndDist:"",tipoGolpe:"",vuelo:[],distEsp:"",distAlc:"",nota:""}]);
@@ -2100,11 +2122,11 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
           return [...arr,val];
         }
         function removeTiroA(i){
-          if(i===0)return; // el tiro 1 no se puede borrar
+          if(i===0&&!esPar3)return; // el tiro 1 no se puede borrar (salvo en par 3, donde la salida es opcional)
           upd("tirosAvance",tiros.filter((_,idx)=>idx!==i));
         }
 
-        const incomplete=tiros.filter(t=>!t.palo||!t.zonaTerm).length;
+        const incomplete=tiros.filter(t=>(!esPar3||tiroACargado(t))&&(!t.palo||!t.zonaTerm)).length;
 
         return(
           <div style={{marginBottom:"14px"}}>
@@ -2133,7 +2155,7 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
                         {isFirst?"Tiro de salida":"Avance "+(i+1)}
                         {isFirst&&<span style={{color:L?"#7a5010":"#b09050",fontWeight:"normal",fontSize:"11px",marginLeft:"6px"}}>Tee de salida</span>}
                       </span>
-                      {!isFirst&&<button style={{...HL.btn("d"),padding:"4px 10px",fontSize:"11px"}} onClick={()=>removeTiroA(i)}>✕</button>}
+                      {(!isFirst||esPar3)&&<button style={{...HL.btn("d"),padding:"4px 10px",fontSize:"11px"}} onClick={()=>removeTiroA(i)}>✕</button>}
                     </div>
                     {t.supResultado&&<div style={{fontSize:"11px",color:L?"#5a7a30":"#8aaa50",marginBottom:"8px"}}>✏️ Superficie de llegada corregida a: <strong>{SUPERF_LABEL[t.supResultado]||t.supResultado}</strong></div>}
 
@@ -2482,8 +2504,11 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
                     </div>
                   </div>
                 );})}
+                {tiros.length===0&&esPar3&&(
+                  <div style={{fontSize:"12px",color:L?"#7a5010":"#b09050",marginBottom:"8px"}}>Par 3: la salida es opcional. Si no la cargás, la app toma como primer golpe el tiro al green.</div>
+                )}
                 {tiros.length<10&&(
-                  <button style={{...HL.btn("g"),width:"100%",padding:"10px",fontSize:"13px"}} onClick={addTiroAvance}>+ Agregar avance</button>
+                  <button style={{...HL.btn("g"),width:"100%",padding:"10px",fontSize:"13px"}} onClick={addTiroAvance}>{tiros.length===0?"+ Cargar tiro de salida (opcional)":"+ Agregar avance"}</button>
                 )}
               </div>
             )}
@@ -2719,7 +2744,14 @@ function NewRound({user,onSave,onCancel,editRound}){
   const [showSaveCfg,setShowSaveCfg]=useState(false);
   const [cfgName,setCfgName]=useState("");
   const [showDraftBanner,setShowDraftBanner]=useState(()=>!!existingDraft);
-  const [plan0,setPlan0]=useState(()=>editRound?.plan0||existingDraft?.plan0||{});
+  // Plan 0 arranca con las notas por zona del perfil del jugador (editables para esta vuelta, sin modificar el perfil)
+  const planDesdePerfil=()=>{
+    const np=lsGet("notas:"+user.username)||{};
+    const p={};
+    ZONES.forEach((z,zi)=>{if(np[z])p["zona_"+zi]=np[z];});
+    return p;
+  };
+  const [plan0,setPlan0]=useState(()=>editRound?.plan0||existingDraft?.plan0||planDesdePerfil());
   const [selectedHoles,setSelectedHoles]=useState([]);
   const [showPlan0,setShowPlan0]=useState(false);
   const [recPlan,setRecPlan]=useState("idle");
@@ -2749,7 +2781,7 @@ function NewRound({user,onSave,onCancel,editRound}){
   function discardDraft(){
     lsSet(DRAFT_KEY,null);
     setMeta({courseId:"",date:new Date().toISOString().slice(0,10),format:"",tipo:"",hcp:"",hcpT:user.hcpT||"libre",numHoles:"",savedConfig:""});
-    setHoles({});setPlan0({});
+    setHoles({});setPlan0(planDesdePerfil());
     setShowDraftBanner(false);
   }
   const course=COURSES.find(c=>c.id===meta.courseId);
@@ -2772,7 +2804,7 @@ function NewRound({user,onSave,onCancel,editRound}){
       {
         const tA=hd.tirosAvance||[];
         const tG=hd.tirosGreen||[];
-        const nA=tA.length;const nG=tG.length;
+        const nA=parseInt(hd.par)===3?tA.filter(tiroACargado).length:tA.length;const nG=tG.length;
         const nC=(hd.chipsDetalle||[]).length;
         const nB=(hd.bunkersDetalle||[]).length;
         const nP=parseInt(hd.putts)||0;
@@ -2785,8 +2817,10 @@ function NewRound({user,onSave,onCancel,editRound}){
       }
       if(hd.putts===undefined||hd.putts===null||hd.putts===""){avisos.push(`Hoyo ${h}: falta cantidad de putts`);}
       else if(parseFloat(hd.putts)>0&&(!hd.distPutt1||hd.distPutt1==="")){avisos.push(`Hoyo ${h}: falta distancia del primer putt`);}
-      const tirosA=hd.tirosAvance||[];
-      if(tirosA.length===0){avisos.push(`Hoyo ${h}: falta al menos un tiro de salida o avance`);}
+      const esPar3H=parseInt(hd.par)===3;
+      // En par 3 la salida es opcional: solo se revisan los tiros que tengan algún dato cargado
+      const tirosA=esPar3H?(hd.tirosAvance||[]).filter(tiroACargado):(hd.tirosAvance||[]);
+      if(tirosA.length===0){if(!esPar3H)avisos.push(`Hoyo ${h}: falta al menos un tiro de salida o avance`);}
       else{tirosA.forEach((t,i)=>{if(!t.palo)avisos.push(`Hoyo ${h} salida ${i+1}: falta palo`);if(!t.zonaTerm)avisos.push(`Hoyo ${h} salida ${i+1}: falta zona donde terminó`);});}
       const par=parseInt(hd.par);
       const tirosG=hd.tirosGreen||[];
@@ -3075,7 +3109,7 @@ function NewRound({user,onSave,onCancel,editRound}){
                   <div key={z} style={{marginBottom:"12px"}}>
                     <div style={{display:"flex",alignItems:"center",gap:"8px",marginBottom:"4px"}}>
                       <label style={{fontSize:"11px",color:L?"#7a5010":"#b09050",letterSpacing:"1px",textTransform:"uppercase",marginBottom:0,flex:1}}>{z}</label>
-                      {voiceBtn(recPlan,"plan_z"+zi,()=>startVoicePlan("zona_"+zi),L)}
+                      {voiceBtn(recPlan,"zona_"+zi,()=>startVoicePlan("zona_"+zi),L)}
                     </div>
                     <textarea style={{background:L?"#fff9f0":"#2a2318",border:`2px solid ${L?"#c8a84c":"#7a6030"}`,borderRadius:"4px",color:L?"#1a1200":"#f5ead0",padding:"9px 11px",fontSize:"14px",width:"100%",boxSizing:"border-box",outline:"none",minHeight:"52px",resize:"vertical"}}
                       placeholder={`Plan para ${z.toLowerCase()}...`}
@@ -3085,7 +3119,7 @@ function NewRound({user,onSave,onCancel,editRound}){
                 <div style={{marginBottom:"4px"}}>
                   <div style={{display:"flex",alignItems:"center",gap:"8px",marginBottom:"4px"}}>
                     <label style={{fontSize:"11px",color:L?"#7a5010":"#b09050",letterSpacing:"1px",textTransform:"uppercase",marginBottom:0,flex:1}}>Estrategia global</label>
-                    {voiceBtn(recPlan,"plan_eg",()=>startVoicePlan("estrategiaGlobal"),L)}
+                    {voiceBtn(recPlan,"estrategiaGlobal",()=>startVoicePlan("estrategiaGlobal"),L)}
                   </div>
                   <textarea style={{background:L?"#fff9f0":"#2a2318",border:`2px solid ${L?"#c8a84c":"#7a6030"}`,borderRadius:"4px",color:L?"#1a1200":"#f5ead0",padding:"9px 11px",fontSize:"14px",width:"100%",boxSizing:"border-box",outline:"none",minHeight:"60px",resize:"vertical"}}
                     placeholder="Mi estrategia general para hoy..."
