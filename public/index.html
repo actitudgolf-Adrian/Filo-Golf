@@ -1730,10 +1730,10 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
       alert("⚠️ Reconocimiento de voz no disponible en este dispositivo.");return;
     }
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    const rec=new SR();
+    const rec=makeRec();
     rec.lang="es-AR";rec.interimResults=false;rec.maxAlternatives=1;rec.continuous=false;
     setRecStatus("zone_"+zona);
-    const timeout=setTimeout(()=>{try{rec.stop();}catch(e){}setRecStatus("error");setTimeout(()=>setRecStatus("idle"),2000);},7000);
+    const timeout=setTimeout(()=>{try{rec.stop();}catch(e){}setRecStatus("error");setTimeout(()=>setRecStatus("idle"),2000);},120000);
     rec.onresult=e=>{
       clearTimeout(timeout);
       const txt=e.results[0][0].transcript;
@@ -1749,10 +1749,10 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
       alert("⚠️ Reconocimiento de voz no disponible en este dispositivo.");return;
     }
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    const rec=new SR();
+    const rec=makeRec();
     rec.lang="es-AR";rec.interimResults=false;rec.maxAlternatives=1;rec.continuous=false;
     setRecStatus("recording");
-    const timeout=setTimeout(()=>{try{rec.stop();}catch(e){}setRecStatus("error");setTimeout(()=>setRecStatus("idle"),2000);},7000);
+    const timeout=setTimeout(()=>{try{rec.stop();}catch(e){}setRecStatus("error");setTimeout(()=>setRecStatus("idle"),2000);},120000);
     rec.onresult=e=>{
       clearTimeout(timeout);
       const txt=e.results[0][0].transcript;
@@ -2790,10 +2790,10 @@ function NewRound({user,onSave,onCancel,editRound}){
     if(!navigator.onLine){alert("📶 Sin conexión — el micrófono requiere internet.");return;}
     if(!('webkitSpeechRecognition' in window||'SpeechRecognition' in window)){alert("⚠️ Reconocimiento de voz no disponible en este dispositivo.");return;}
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    const rec=new SR();
+    const rec=makeRec();
     rec.lang="es-AR";rec.interimResults=false;rec.maxAlternatives=1;rec.continuous=false;
     setRecPlan(campo);
-    const timeout=setTimeout(()=>{try{rec.stop();}catch(e){}setRecPlan("error");setTimeout(()=>setRecPlan("idle"),2000);},10000);
+    const timeout=setTimeout(()=>{try{rec.stop();}catch(e){}setRecPlan("error");setTimeout(()=>setRecPlan("idle"),2000);},120000);
     rec.onresult=e=>{clearTimeout(timeout);const txt=e.results[0][0].transcript;setPlan0(p=>({...p,[campo]:(p[campo]||"")+(p[campo]?" ":"")+txt}));setRecPlan("done");setTimeout(()=>setRecPlan("idle"),2000);};
     rec.onerror=()=>{clearTimeout(timeout);setRecPlan("error");setTimeout(()=>setRecPlan("idle"),2000);};
     rec.start();
@@ -3049,7 +3049,7 @@ function NewRound({user,onSave,onCancel,editRound}){
         const toggle=h=>{
           setSelectedHoles(prev=>{
             if(prev.includes(h))return prev.filter(x=>x!==h);
-            if(prev.length>=numNeed)return prev;
+            if(prev.length>=numNeed)return [...prev.slice(1),h]; // al llegar al límite, el nuevo hoyo reemplaza al más antiguo elegido
             return [...prev,h];
           });
         };
@@ -3071,7 +3071,7 @@ function NewRound({user,onSave,onCancel,editRound}){
             <div style={{display:"flex",flexWrap:"wrap",gap:"8px",marginBottom:"18px"}}>
               {allHoles.map(h=>{
                 const sel=selectedHoles.includes(h);
-                const disabled=!sel&&selectedHoles.length>=numNeed;
+                const disabled=false;
                 return(
                   <button key={h} onClick={()=>toggle(h)} disabled={disabled} style={{
                     padding:"8px 12px",borderRadius:"8px",minWidth:"52px",textAlign:"center",
@@ -3190,6 +3190,12 @@ function RoundDetail({round,onBack,coachView,onRoundUpdated}){
   const [editing,setEditing]=useState(false);
   const [holes,setHoles]=useState(()=>{
     const h={};
+    // Vuelta con hoyos sueltos (ej. 6, 7 y 8): conservar los números de hoyo realmente jugados
+    const ksR=Object.keys(round.holes||{}).map(Number).filter(n=>n>0).sort((a,b)=>a-b);
+    if(ksR.length&&ksR.some(k=>k>count)){
+      ksR.forEach(k=>{h[k]={...(round.holes[k]||round.holes[String(k)]||{})};});
+      return h;
+    }
     for(let i=1;i<=count;i++){
       const d=round.holes?.[i]||round.holes?.[String(i)]||{};
       h[i]={...d};
@@ -3597,10 +3603,10 @@ function Profile({user,onUpdate}){
     if(!navigator.onLine){alert("📶 Sin conexión — el micrófono requiere internet.");return;}
     if(!('webkitSpeechRecognition' in window||'SpeechRecognition' in window)){alert("⚠️ Reconocimiento de voz no disponible en este dispositivo.");return;}
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    const rec=new SR();
+    const rec=makeRec();
     rec.lang="es-AR";rec.interimResults=false;rec.maxAlternatives=1;rec.continuous=false;
     setRecNota(z);
-    const timeout=setTimeout(()=>{try{rec.stop();}catch(e){}setRecNota("error");setTimeout(()=>setRecNota("idle"),2000);},10000);
+    const timeout=setTimeout(()=>{try{rec.stop();}catch(e){}setRecNota("error");setTimeout(()=>setRecNota("idle"),2000);},120000);
     rec.onresult=e=>{clearTimeout(timeout);const txt=e.results[0][0].transcript;setNotas(n=>({...n,[z]:(n[z]||"")+(n[z]?" ":"")+txt}));setRecNota("done");setTimeout(()=>setRecNota("idle"),2000);};
     rec.onerror=()=>{clearTimeout(timeout);setRecNota("error");setTimeout(()=>setRecNota("idle"),2000);};
     rec.start();
@@ -3926,11 +3932,45 @@ const J_COLORS_LIGHT=[
   {bg:"#f5f0d0",border:"#9a8a2a",text:"#5a4a00",dot:"#b09030"},
 ];
 
+// Micrófono: escucha continua; corta recién después de 10 segundos de silencio (el jugador puede pensar antes de hablar)
+function makeRec(){
+  const SRc=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const rec=new SRc();
+  rec.lang="es-AR";rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
+  const w={onresult:null,onerror:null,onstart:null,onend:null};
+  let acc="",base="",timer=null,done=false;
+  const finish=()=>{
+    if(done)return;done=true;clearTimeout(timer);
+    try{rec.stop();}catch(e){}
+    if(acc.trim()){w.onresult&&w.onresult({results:[[{transcript:acc.trim()}]]});}
+    else{w.onerror&&w.onerror({error:"no-speech"});}
+    w.onend&&w.onend();
+    if(window.__recActiva===w)window.__recActiva=null;
+  };
+  const arm=()=>{clearTimeout(timer);timer=setTimeout(finish,10000);};
+  rec.onstart=()=>{arm();w.onstart&&w.onstart();};
+  rec.onresult=e=>{
+    arm();
+    let t="";
+    for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+" ";
+    acc=(base+" "+t).trim();
+  };
+  rec.onerror=ev=>{if(ev&&ev.error==="no-speech")return;finish();};
+  rec.onend=()=>{ // el navegador cortó antes de tiempo: seguir escuchando hasta cumplir los 10 s de silencio
+    if(done)return;
+    base=acc;
+    try{rec.start();}catch(e){finish();}
+  };
+  w.start=()=>{window.__recActiva=w;try{rec.start();}catch(e){w.onerror&&w.onerror({error:"start"});}};
+  w.stop=finish;
+  return w;
+}
 function voiceBtn(status,key,onClick,light){
   const rec=status===key;
   const isOnline=navigator.onLine;
   function handleClick(){
     if(!isOnline){alert("🎤 El micrófono requiere conexión a internet.\nEscribí la nota a mano por ahora — se guardará igual.");return;}
+    if(rec&&window.__recActiva){window.__recActiva.stop();return;} // tocar el micrófono rojo termina la grabación
     onClick();
   }
   return(
@@ -3975,7 +4015,7 @@ function ClaseActivaPanel({clase,clases,selJ,setSelJ,selH,setSelH,subTab,setSubT
       alert("⚠️ Reconocimiento de voz no disponible en este dispositivo.");return;
     }
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    const rec=new SR();
+    const rec=makeRec();
     rec.lang="es-AR";rec.interimResults=false;rec.maxAlternatives=1;rec.continuous=false;
     // recKey debe coincidir con lo que pasa voiceBtn
     let recKey;
@@ -3983,7 +4023,7 @@ function ClaseActivaPanel({clase,clases,selJ,setSelJ,selH,setSelH,subTab,setSubT
     else if(extra!==undefined&&extra!==null){recKey=campo==="notaLibre"?`libre_${jIdx}_${extra}`:`z${campo.replace("zona_","")}_${jIdx}_${extra}`;}
     else recKey=`${campo==="resumenCoach"?"rc":campo==="notaGeneral"?"ng":campo}_${jIdx}`;
     setRecStatus(recKey);
-    const timeout=setTimeout(()=>{try{rec.stop();}catch(e){}setRecStatus("error");setTimeout(()=>setRecStatus("idle"),2000);},10000);
+    const timeout=setTimeout(()=>{try{rec.stop();}catch(e){}setRecStatus("error");setTimeout(()=>setRecStatus("idle"),2000);},120000);
     rec.onresult=e=>{
       clearTimeout(timeout);
       const txt=e.results[0][0].transcript;
@@ -4460,7 +4500,7 @@ function ReporteClase({clase,onBack,onUpdate,lightMode,setLightMode,readOnly}){
     if(!navigator.onLine){alert("📶 Sin conexión — el micrófono requiere internet.");return;}
     if(!('webkitSpeechRecognition' in window||'SpeechRecognition' in window)){alert("⚠️ Reconocimiento de voz no disponible.");return;}
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    const rec=new SR();
+    const rec=makeRec();
     rec.lang="es-AR";rec.interimResults=false;rec.maxAlternatives=1;rec.continuous=false;
     rec.onstart=()=>setRecDevStatus("rec_"+jIdx+"_"+campo);
     rec.onend=()=>setRecDevStatus("idle");
@@ -4478,10 +4518,10 @@ function ReporteClase({clase,onBack,onUpdate,lightMode,setLightMode,readOnly}){
     if(!navigator.onLine){alert("📶 Sin conexión — el micrófono requiere internet.");return;}
     if(!('webkitSpeechRecognition' in window||'SpeechRecognition' in window)){alert("⚠️ Reconocimiento de voz no disponible en este dispositivo.");return;}
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    const rec=new SR();
+    const rec=makeRec();
     rec.lang="es-AR";rec.interimResults=false;rec.maxAlternatives=1;rec.continuous=false;
     setRecStatus(campo+"_"+jIdx);
-    const timeout=setTimeout(()=>{try{rec.stop();}catch(e){}setRecStatus("error");setTimeout(()=>setRecStatus("idle"),2000);},10000);
+    const timeout=setTimeout(()=>{try{rec.stop();}catch(e){}setRecStatus("error");setTimeout(()=>setRecStatus("idle"),2000);},120000);
     rec.onresult=e=>{
       clearTimeout(timeout);
       const txt2=e.results[0][0].transcript;
