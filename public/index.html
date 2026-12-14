@@ -1685,15 +1685,6 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
   const L=lightMode||false;
   const d=data||{shots:"",putts:"",chips:0,bunker:0,tirosGreen:[],par:"",dist:"",hcpIdx:"",distPutt1:"",salida:"",zones:{},note:""};
   const upd=(k,v)=>onChange({...d,[k]:v});
-  // Precarga las notas por zona del perfil en un hoyo nuevo (copia: editarlas acá no cambia el perfil)
-  useEffect(()=>{
-    if(readonly||d.zonesSeeded||d.shots||Object.values(d.zones||{}).some(Boolean))return;
-    const np=lsGet("notas:"+username)||{};
-    const seeded={};
-    ZONES.forEach(z=>{if(np[z])seeded[z]=np[z];});
-    onChange({...d,zones:Object.keys(seeded).length?seeded:(d.zones||{}),zonesSeeded:true});
-  // eslint-disable-next-line
-  },[]);
   const updZ=(z,v)=>onChange({...d,zones:{...d.zones,[z]:v}});
   // Chip helpers
   const chipsDetalle=d.chipsDetalle||[];
@@ -2391,58 +2382,7 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
                                   </div>
                                 );
                               })()}
-                            </React.Fragment>
-                          );
-                        })}
-                      </div>
-                      {/* Distancia alcanzada + vuelo obtenido — aparecen cuando ya eligió zona */}
-                      {t.zonaTerm&&(
-                        <>
-                          <div style={{marginTop:"8px"}}>
-                            <label style={HL.lbl}>Distancia alcanzada (yds) <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>opcional</span></label>
-                            <input style={{...HL.inp,fontSize:"14px"}} type="number" min="0" step="1" placeholder="ej: 198" value={t.distAlc||""} onChange={e=>updTiroA(i,"distAlc",e.target.value)}/>
-                          </div>
-                          <div style={{marginTop:"8px"}}>
-                            <label style={HL.lbl}>Vuelo obtenido <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(tipo + altura, hasta 2)</span></label>
-                            {(()=>{
-                              const arrV=t.vueloObt||[];
-                              const selTipoO=t.vueloObtSel||"";
-                              return(<>
-                                <div style={{display:"flex",gap:"4px",flexWrap:"wrap",marginBottom:"5px"}}>
-                                  {VUELO_TIPO.map(([k,lbl])=>{
-                                    const yaEleg=arrV.some(v=>v.startsWith(k+"|"));
-                                    return <button key={k} style={{...HL.btn((selTipoO===k||yaEleg)?"p":"g"),padding:"5px 8px",fontSize:"11px"}} onClick={()=>updTiroA(i,"vueloObtSel",selTipoO===k?"":k)}>{lbl}</button>;
-                                  })}
-                                </div>
-                                {selTipoO&&(
-                                  <div style={{paddingLeft:"8px",borderLeft:`3px solid ${gold}`,marginBottom:"5px"}}>
-                                    <label style={{...HL.lbl,fontSize:"10px"}}>Altura del vuelo</label>
-                                    <div style={{display:"flex",gap:"4px"}}>
-                                      {VUELO_ALT.map(([k,lbl])=>{
-                                        const val=`${selTipoO}|${k}`;
-                                        const sel=arrV.includes(val);
-                                        return <button key={k} style={{...HL.btn(sel?"p":"g"),flex:1,padding:"6px",fontSize:"12px"}} onClick={()=>{
-                                          // Hasta 2: si ya hay 2, la nueva reemplaza a la más antigua
-                                          const sinEste=arrV.filter(v=>!v.startsWith(selTipoO+"|"));
-                                          const nuevo=sel?sinEste:[...sinEste,val].slice(-2);
-                                          const nt=[...tiros];
-                                          nt[i]={...nt[i],vueloObt:nuevo,vueloObtSel:""};
-                                          upd("tirosAvance",nt);
-                                        }}>{lbl}</button>;
-                                      })}
-                                    </div>
-                                  </div>
-                                )}
-                                {arrV.length>0&&<div style={{fontSize:"11px",color:L?"#5a7a30":"#8aaa50",marginTop:"3px"}}>✓ {arrV.map(v=>vueloLabel(v)).join(" + ")}</div>}
-                              </>);
-                            })()}
-                          </div>
-                        </>
-                      )}
-                    </div>
-
-                    {/* Sub-detalle zona no deseada */}
-                    {t.zonaTerm==="noDeseada"&&(
+                              {opt==="noDeseada"&&sel&&(
                       <div style={{background:L?"#ede8dc":"#0f0d0a",border:`1px solid ${L?"#e09040":"#6a3010"}`,borderRadius:"6px",padding:"10px",marginBottom:"8px"}}>
                         <div style={{fontSize:"10px",color:"#e09040",letterSpacing:"1px",textTransform:"uppercase",marginBottom:"8px"}}>⚠ Zona no deseada — completá el detalle</div>
                         {/* Sin penalidad — hasta 2 seleccionables; se excluye con penalidad */}
@@ -2506,6 +2446,55 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
                         </div>
                       </div>
                     )}
+                            </React.Fragment>
+                          );
+                        })}
+                      </div>
+                      {/* Distancia alcanzada + vuelo obtenido — aparecen cuando ya eligió zona */}
+                      {t.zonaTerm&&(
+                        <>
+                          <div style={{marginTop:"8px"}}>
+                            <label style={HL.lbl}>Distancia alcanzada (yds) <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>opcional</span></label>
+                            <input style={{...HL.inp,fontSize:"14px"}} type="number" min="0" step="1" placeholder="ej: 198" value={t.distAlc||""} onChange={e=>updTiroA(i,"distAlc",e.target.value)}/>
+                          </div>
+                          <div style={{marginTop:"8px"}}>
+                            <label style={HL.lbl}>Vuelo obtenido <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(tipo + altura, hasta 2)</span></label>
+                            {(()=>{
+                              const arrV=t.vueloObt||[];
+                              const selTipoO=t.vueloObtSel||"";
+                              return(<>
+                                <div style={{display:"flex",gap:"4px",flexWrap:"wrap",marginBottom:"5px"}}>
+                                  {VUELO_TIPO.map(([k,lbl])=>{
+                                    const yaEleg=arrV.some(v=>v.startsWith(k+"|"));
+                                    return <button key={k} style={{...HL.btn((selTipoO===k||yaEleg)?"p":"g"),padding:"5px 8px",fontSize:"11px"}} onClick={()=>updTiroA(i,"vueloObtSel",selTipoO===k?"":k)}>{lbl}</button>;
+                                  })}
+                                </div>
+                                {selTipoO&&(
+                                  <div style={{paddingLeft:"8px",borderLeft:`3px solid ${gold}`,marginBottom:"5px"}}>
+                                    <label style={{...HL.lbl,fontSize:"10px"}}>Altura del vuelo</label>
+                                    <div style={{display:"flex",gap:"4px"}}>
+                                      {VUELO_ALT.map(([k,lbl])=>{
+                                        const val=`${selTipoO}|${k}`;
+                                        const sel=arrV.includes(val);
+                                        return <button key={k} style={{...HL.btn(sel?"p":"g"),flex:1,padding:"6px",fontSize:"12px"}} onClick={()=>{
+                                          // Hasta 2: si ya hay 2, la nueva reemplaza a la más antigua
+                                          const sinEste=arrV.filter(v=>!v.startsWith(selTipoO+"|"));
+                                          const nuevo=sel?sinEste:[...sinEste,val].slice(-2);
+                                          const nt=[...tiros];
+                                          nt[i]={...nt[i],vueloObt:nuevo,vueloObtSel:""};
+                                          upd("tirosAvance",nt);
+                                        }}>{lbl}</button>;
+                                      })}
+                                    </div>
+                                  </div>
+                                )}
+                                {arrV.length>0&&<div style={{fontSize:"11px",color:L?"#5a7a30":"#8aaa50",marginTop:"3px"}}>✓ {arrV.map(v=>vueloLabel(v)).join(" + ")}</div>}
+                              </>);
+                            })()}
+                          </div>
+                        </>
+                      )}
+                    </div>
 
                     {/* Nota del tiro */}
                     <div>
