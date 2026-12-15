@@ -34,6 +34,13 @@ const H={"apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY,"Content-Type":"applic
 
 async function sbQ(path){try{const r=await fetch(SB_URL+"/rest/v1/"+path,{headers:H});if(!r.ok)return[];return await r.json();}catch{return[]}}
 async function sbU(table,data,conflict){try{const url=SB_URL+"/rest/v1/"+table+(conflict?"?on_conflict="+conflict:"");const r=await fetch(url,{method:"POST",headers:{...H,"Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(data)});return r.ok||r.status===204||r.status===201;}catch{return false}}
+async function hashPass(u,p){
+  try{
+    if(!(window.crypto&&crypto.subtle))return null;
+    const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("filo|"+String(u).toLowerCase()+"|"+p));
+    return "h1:"+Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
+  }catch(e){return null;}
+}
 async function sbPatch(table,match,data){try{const q=Object.entries(match).map(([k,v])=>`${k}=eq.${v}`).join("&");const r=await fetch(SB_URL+"/rest/v1/"+table+"?"+q,{method:"PATCH",headers:H,body:JSON.stringify(data)});return r.ok;}catch{return false}}
 async function sbD(table,match){try{const q=Object.entries(match).map(([k,v])=>`${k}=eq.${v}`).join("&");const r=await fetch(SB_URL+"/rest/v1/"+table+"?"+q,{method:"DELETE",headers:H});return r.ok;}catch{return false}}
 
@@ -820,8 +827,14 @@ function Auth({onLogin}){
       const local=lsGet("user:"+u);
       const s=sb||local;
       if(!s){setErr("Usuario no encontrado.");return}
-      const pass=(sb&&sb.pass)||lsGet("pass:"+u)||s.pass;
-      if(pass!==f.pass){setErr("Contraseña incorrecta.");return}
+      const h=await hashPass(u,f.pass);
+      const stored=sb&&sb.pass;
+      let ok=false;
+      if(stored){ok=(!!h&&stored===h)||stored===f.pass;} // acepta el hash o, si quedó escrita a mano, el texto plano (se migra abajo)
+      else{ok=(lsGet("pass:"+u)||(local&&local.pass)||s.pass)===f.pass;}
+      if(!ok){setErr("Contraseña incorrecta.");return}
+      // Migración automática: dejar en Supabase solo el hash (sirve desde cualquier dispositivo)
+      if(sb&&h&&stored!==h){sbPatch("users",{username:u},{pass:h});}
       // Usar el HCP local si es más reciente que Supabase (Supabase puede estar desactualizado por fallo previo)
       const hcpFinal=local&&local.hcp!=null?local.hcp:(sb?sb.hcp:18);
       const ud={username:s.username,name:s.name,hcp:hcpFinal||18,hcpT:(local&&local.hcpT)||s.hcpt||s.hcpT||"libre",isCoach:false,joinedAt:s.joined_at};
@@ -852,7 +865,8 @@ function Auth({onLogin}){
       if(!codeRes.ok){setErr(codeRes.err);return}
       const hcp=parseFloat(f.hcp)||18;
       const ud={username:u,name:f.name.trim(),hcp:hcp,hcpT:f.hcpT,isCoach:false};
-      await sbU("users",{username:u,name:ud.name,hcp:hcp,hcpt:f.hcpT,joined_at:Date.now()});
+      const hReg=await hashPass(u,f.pass);
+      await sbU("users",hReg?{username:u,name:ud.name,hcp:hcp,hcpt:f.hcpT,joined_at:Date.now(),pass:hReg}:{username:u,name:ud.name,hcp:hcp,hcpt:f.hcpT,joined_at:Date.now()});
       lsSet("user:"+u,{...ud,pass:f.pass});
       lsSet("pass:"+u,f.pass);
       lsSet("session",ud);onLogin(ud);
@@ -3893,9 +3907,9 @@ function CoachPassReset({username}){
     if(!np.trim()){setMsg("Ingresá una nueva contraseña.");return;}
     setBusy(true);setMsg("");
     try{
-      const ok=await sbPatch("users",{username},{"pass":np.trim()});
+      const hNew=await hashPass(username,np.trim());
+      const ok=await sbPatch("users",{username},{"pass":hNew||np.trim()});
       if(!ok)throw new Error("patch failed");
-      lsSet("pass:"+username,np.trim());
       setMsg("✓ Contraseña actualizada.");setNp("");
     }catch(e){setMsg("Error al guardar.");}
     finally{setBusy(false);}
