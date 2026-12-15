@@ -1135,7 +1135,7 @@ function TiroGreenDetalle({t,i,updTiro,updTiroObj,tirosG,upd,lightMode,username,
             {(()=>{
               // Si el jugador no tocó manualmente la superficie, usar la sugerida del último avance
               const supEfectiva=t.supGreenManual?t.supGreen:(supSugerida||t.supGreen||"");
-              const SUP_LABELS=[["fairwayCentro","Fairway centro"],["fairwayDer","Fairway der"],["fairwayIzq","Fairway izq"],["roughDer","Rough der"],["roughIzq","Rough izq"],["agua","Trampa de agua"],["crossBunker","Cross búnker"],["bunker","Búnker"],["teeCentro","Tee de salida centro"],["teeDer","Tee de salida der"],["teeIzq","Tee de salida izq"],["otro","Otro"]];
+              const SUP_LABELS=[["teeCentro","Tee de salida centro"],["teeDer","Tee de salida der"],["teeIzq","Tee de salida izq"],["fairwayCentro","Fairway centro"],["fairwayDer","Fairway der"],["fairwayIzq","Fairway izq"],["roughDer","Rough der"],["roughIzq","Rough izq"],["agua","Trampa de agua"],["crossBunker","Cross búnker"],["bunker","Búnker"],["otro","Otro"]];
               return(<>
                 <label style={HL.lbl}>
                   Superficie
@@ -1153,6 +1153,16 @@ function TiroGreenDetalle({t,i,updTiro,updTiroObj,tirosG,upd,lightMode,username,
               </>);
             })()}
           </div>
+          {["teeCentro","teeDer","teeIzq"].includes(t.supGreen)&&(
+            <div style={{marginBottom:"8px"}}>
+              <label style={HL.lbl}>Asiento de pelota</label>
+              <div style={{display:"flex",gap:"6px"}}>
+                {["Con tee","Sin tee"].map(a=>(
+                  <button key={a} style={{...HL.btn(t.asientoTeeG===a?"p":"g"),flex:1,padding:"9px",fontSize:"13px"}} onClick={()=>updTiro(i,"asientoTeeG",t.asientoTeeG===a?"":a)}>{a}</button>
+                ))}
+              </div>
+            </div>
+          )}
           {t.supGreen==="bunker"&&(
             <div style={{background:L?"#e8e0d0":"#141008",border:`1px solid ${L?"#c8a84c":"#5a3a10"}`,borderRadius:"6px",padding:"8px",marginBottom:"8px"}}>
               <div style={{marginBottom:"6px"}}>
@@ -1224,18 +1234,13 @@ function TiroGreenDetalle({t,i,updTiro,updTiroObj,tirosG,upd,lightMode,username,
                     return(
                       <div style={{background:L?"#ede8dc":"#0f0d0a",border:`1px solid ${L?"#e09040":"#6a3010"}`,borderRadius:"6px",padding:"8px"}}>
                         <div style={{fontSize:"10px",color:"#e09040",letterSpacing:"1px",marginBottom:"6px"}}>⚠ ZONA NO DESEADA</div>
-                        {zonas.length>0&&(
-                          <div style={{marginBottom:"8px"}}>
-                            <label style={{...HL.lbl,fontSize:"10px"}}>¿Cayó en alguna zona de errada elegida?</label>
-                            <div style={{display:"flex",gap:"5px",flexWrap:"wrap",marginBottom:"6px"}}>
-                              {zonas.map(z=>(
-                                <button key={z} style={{...HL.btn(t.zonaErradaFinalG===z?"p":"g"),padding:"6px 9px",fontSize:"11px"}} onClick={()=>updTiro(i,"zonaErradaFinalG",t.zonaErradaFinalG===z?"":z)}>{ZONE_LABELS[z]||z}</button>
-                              ))}
-                            </div>
+                        <div style={{marginBottom:"8px"}}>
+                          <label style={HL.lbl}>¿Dónde terminó?</label>
+                          <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+                            {["Agua","OB","Búnker frontal","Búnker lateral izq","Búnker lateral der","Búnker de fondo","Corto","Largo","Lateral izq","Lateral der","Otro"].map(z=>(
+                              <button key={z} style={{...HL.btn(t.ndDondeG===z?"p":"g"),padding:"7px 9px",fontSize:"12px"}} onClick={()=>updTiro(i,"ndDondeG",t.ndDondeG===z?"":z)}>{z}</button>
+                            ))}
                           </div>
-                        )}
-                        <div style={{marginBottom:"6px"}}>
-                          <GreenZoneSelector label="¿Dónde terminó exactamente?" value={t.ndDondeG||null} onChange={v=>updTiro(i,"ndDondeG",v)} multi={false} lightMode={L} size="sm" showExtended={true}/>
                         </div>
                         <label style={HL.lbl}>Tipo de golpe</label>
                         <div style={{display:"flex",gap:"6px"}}>
@@ -2920,7 +2925,7 @@ function NewRound({user,onSave,onCancel,editRound}){
   return(
     <div style={S.page}>
       <div style={{display:"flex",alignItems:"center",gap:"10px",marginBottom:"16px"}}>
-        <button style={S.btn("g")} onClick={()=>{lsSet(DRAFT_KEY,null);onCancel();}}>← Volver</button>
+        <button style={S.btn("g")} onClick={()=>{const hayDatos=Object.values(holes||{}).some(h=>h&&(h.shots||h.par||h.putts||(h.tirosGreen||[]).length||(h.tirosAvance||[]).some(tiroACargado)));if(!hayDatos)lsSet(DRAFT_KEY,null);onCancel();}}>← Volver</button>
         <div style={{fontSize:"14px",color:gold,letterSpacing:"2px",textTransform:"uppercase"}}>{editRound?"✏️ Editar Vuelta":"Nueva Vuelta"}</div>
       </div>
       {showDraftBanner&&(
