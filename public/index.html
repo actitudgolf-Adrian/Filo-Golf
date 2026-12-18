@@ -880,7 +880,7 @@ function Auth({onLogin}){
         <div style={{textAlign:"center",marginBottom:"28px"}}>
           <div style={{fontSize:"52px",color:gold}}>φ</div>
           <div style={{fontSize:"13px",letterSpacing:"4px",color:gold,textTransform:"uppercase"}}>Filo Golf</div>
-          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v60i</div>
+          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v61b</div>
         </div>
         <div style={S.card}>
           <div style={{display:"flex",gap:"8px",marginBottom:"16px"}}>
@@ -1112,6 +1112,15 @@ function BagSelector({value,onChange,username,lightMode,label="Palo elegido"}){
     </div>
   );
 }
+// ─── Vuelo de la pelota (tiro al green) ───────────────────────────
+const VUELO_TIPO_G=[["recto","Recto"],["rectoFade","Recto al Fade"],["rectoDraw","Recto al Draw"],["push","Push"],["pushSlice","Push Slice"],["pushDraw","Push Draw"],["pull","Pull"],["hookDraw","Hook Draw"],["hookSlice","Hook Slice"]];
+const VUELO_ALT_G=[["alto","Alto"],["normal","Normal"],["bajo","Bajo"]];
+function vueloLabelG(v){
+  const [tipo,alt]=String(v).split("|");
+  const tLbl=(VUELO_TIPO_G.find(([k])=>k===tipo)||[])[1]||tipo;
+  const aLbl=(VUELO_ALT_G.find(([k])=>k===alt)||[])[1]||"";
+  return aLbl?`${tLbl} · ${aLbl}`:tLbl;
+}
 // ─── TiroGreenDetalle ─────────────────────────────────────────────
 function TiroGreenDetalle({t,i,updTiro,updTiroObj,tirosG,upd,lightMode,username,supSugerida}){
   const L=lightMode||false;
@@ -1124,6 +1133,39 @@ function TiroGreenDetalle({t,i,updTiro,updTiroObj,tirosG,upd,lightMode,username,
   const ASIENTO_FW=["Normal","Divot","Sobre los pies","Bajo los pies","Pie der más alto","Pie izq más alto"];
   const ASIENTO_RGH_H=["Normal","¼ enterrada","½ enterrada","¾ hundida","Entera hundida","Más de una bola"];
   const ASIENTO_RGH_P=["Pasto a favor","Pasto en contra","Pasto neutro"];
+  // Vuelo: tipo + altura. campo=arreglo guardado, selCampo=tipo elegido a medias, max=cantidad máxima
+  function vueloSelector(titulo,campo,selCampo,max){
+    const arrV=t[campo]||[];
+    const selTipo=t[selCampo]||"";
+    return(
+      <div style={{marginBottom:"8px"}}>
+        <label style={HL.lbl}>{titulo} <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(tipo + altura, hasta {max})</span></label>
+        <div style={{display:"flex",gap:"4px",flexWrap:"wrap",marginBottom:"5px"}}>
+          {VUELO_TIPO_G.map(([k,lbl])=>{
+            const ya=arrV.some(v=>v.startsWith(k+"|"));
+            return <button key={k} style={{...HL.btn((selTipo===k||ya)?"p":"g"),padding:"5px 8px",fontSize:"11px"}} onClick={()=>updTiro(i,selCampo,selTipo===k?"":k)}>{lbl}</button>;
+          })}
+        </div>
+        {selTipo&&(
+          <div style={{paddingLeft:"8px",borderLeft:`3px solid ${gold}`,marginBottom:"5px"}}>
+            <label style={{...HL.lbl,fontSize:"10px"}}>Altura del vuelo</label>
+            <div style={{display:"flex",gap:"4px"}}>
+              {VUELO_ALT_G.map(([k,lbl])=>{
+                const val=`${selTipo}|${k}`;
+                const sel=arrV.includes(val);
+                return <button key={k} style={{...HL.btn(sel?"p":"g"),flex:1,padding:"6px",fontSize:"12px"}} onClick={()=>{
+                  const sinEste=arrV.filter(v=>!v.startsWith(selTipo+"|"));
+                  const nuevo=sel?sinEste:[...sinEste,val].slice(-max);
+                  updTiroObj(i,{[campo]:nuevo,[selCampo]:""});
+                }}>{lbl}</button>;
+              })}
+            </div>
+          </div>
+        )}
+        {arrV.length>0&&<div style={{fontSize:"11px",color:L?"#5a7a30":"#8aaa50",marginTop:"3px"}}>✓ {arrV.map(v=>vueloLabelG(v)).join(" + ")}</div>}
+      </div>
+    );
+  }
   function togAsiento(val){
     const cur=t.asientoG||[];
     updTiro(i,"asientoG",cur.includes(val)?cur.filter(x=>x!==val):[...cur,val].slice(0,3));
@@ -1213,6 +1255,7 @@ function TiroGreenDetalle({t,i,updTiro,updTiroObj,tirosG,upd,lightMode,username,
               </div>
             </div>
           )}
+          {vueloSelector("Vuelo elegido","vueloElegG","vueloElegGSel",1)}
           <div style={{marginBottom:"8px"}}>
             <GreenZoneSelector label="Zona elegida" value={t.zonaElegG||null} onChange={v=>updTiro(i,"zonaElegG",v)} multi={false} lightMode={L} size="sm"/>
           </div>
@@ -1269,6 +1312,7 @@ function TiroGreenDetalle({t,i,updTiro,updTiroObj,tirosG,upd,lightMode,username,
               ))}
             </div>
           </div>
+          {t.zonaTermG&&vueloSelector("Vuelo obtenido","vueloObtG","vueloObtGSel",2)}
           <div>
             <label style={HL.lbl}>Nota mental (opcional)</label>
             <input style={{...HL.inp,fontSize:"12px"}} type="text" placeholder="Lo que pensaste..." value={t.notaG||""} onChange={e=>updTiro(i,"notaG",e.target.value)}/>
@@ -1362,6 +1406,24 @@ function ChipDetalle({t,i,updChip,lightMode,username,frenchPreload}){
               ))}
             </div>
           </div>
+          {t.zonaTermC==="errada"&&(()=>{
+            const zonas=t.zonaErradaC||[];
+            if(zonas.length===0) return(
+              <div style={{fontSize:"11px",color:"#cf4040",padding:"7px",border:"1px solid #cf4040",borderRadius:"6px",background:L?"#fff0f0":"#200808",marginBottom:"8px"}}>
+                ⛔ No elegiste zonas de errada deseada — subí y completalas primero
+              </div>
+            );
+            return(
+              <div style={{paddingLeft:"10px",borderLeft:`3px solid ${gold}`,marginBottom:"8px"}}>
+                <label style={{...HL.lbl,fontSize:"10px"}}>¿Cuál zona de errada quedó?</label>
+                <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+                  {zonas.map(z=>(
+                    <button key={z} style={{...HL.btn(t.zonaErradaFinalC===z?"p":"g"),padding:"6px 9px",fontSize:"11px"}} onClick={()=>updChip(i,"zonaErradaFinalC",t.zonaErradaFinalC===z?"":z)}>{ZONE_LABELS[z]||z}</button>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
           {t.zonaTermC==="noDeseada"&&(
             <div style={{background:L?"#ede8dc":"#0f0d0a",border:`1px solid ${L?"#e09040":"#6a3010"}`,borderRadius:"6px",padding:"8px",marginBottom:"8px"}}>
               <div style={{fontSize:"10px",color:"#e09040",letterSpacing:"1px",marginBottom:"6px"}}>⚠ ZONA NO DESEADA</div>
@@ -1460,6 +1522,24 @@ function BunkerDetalle({t,i,updBunker,lightMode,username}){
               ))}
             </div>
           </div>
+          {t.zonaTermB==="errada"&&(()=>{
+            const zonas=t.zonaErradaB||[];
+            if(zonas.length===0) return(
+              <div style={{fontSize:"11px",color:"#cf4040",padding:"7px",border:"1px solid #cf4040",borderRadius:"6px",background:L?"#fff0f0":"#200808",marginBottom:"8px"}}>
+                ⛔ No elegiste zonas de errada deseada — subí y completalas primero
+              </div>
+            );
+            return(
+              <div style={{paddingLeft:"10px",borderLeft:`3px solid ${gold}`,marginBottom:"8px"}}>
+                <label style={{...HL.lbl,fontSize:"10px"}}>¿Cuál zona de errada quedó?</label>
+                <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+                  {zonas.map(z=>(
+                    <button key={z} style={{...HL.btn(t.zonaErradaFinalB===z?"p":"g"),padding:"6px 9px",fontSize:"11px"}} onClick={()=>updBunker(i,"zonaErradaFinalB",t.zonaErradaFinalB===z?"":z)}>{ZONE_LABELS[z]||z}</button>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
           {t.zonaTermB==="noDeseada"&&(
             <div style={{background:L?"#ede8dc":"#0f0d0a",border:`1px solid ${L?"#e09040":"#6a3010"}`,borderRadius:"6px",padding:"8px",marginBottom:"8px"}}>
               <div style={{fontSize:"10px",color:"#e09040",letterSpacing:"1px",marginBottom:"6px"}}>⚠ ZONA NO DESEADA</div>
@@ -1614,37 +1694,38 @@ function PuttDiagram({putts,puttsDetalle,onChange,readonly,lightMode,gold,HL,smI
     updPutt(puttIdx,"zonaQuedo",next);
   }
 
-  const zonaDeseada=(pd[0]&&pd[0].zonaDeseada)||null;
-  const zonaErrorDeseada=(pd[0]&&pd[0].zonaErrorDeseada)||[];
+  // Plan de cada putt: zona deseada + zonas de error deseadas. El putt 1 sigue guardándose en pd[0] (compatibilidad con vueltas anteriores).
+  const planDe=puttNum=>{
+    const src=puttNum===1?(pd[0]||{}):(pd[puttNum]||{});
+    return{deseada:src.zonaDeseada||null,error:src.zonaErrorDeseada||[]};
+  };
+  function setPlan(puttNum,field,val){
+    if(puttNum===1)updHoyo(field,val);else updPutt(puttNum,field,val);
+  }
+  function toggleDeseada(puttNum,id){
+    const cur=planDe(puttNum).deseada;
+    setPlan(puttNum,"zonaDeseada",cur===id?null:id);
+  }
+  function toggleError(puttNum,id){
+    const cur=planDe(puttNum).error;
+    let next;
+    if(cur.includes(id)) next=cur.filter(x=>x!==id);
+    else if(cur.length<4) next=[...cur,id];
+    else next=[...cur.slice(1),id];
+    setPlan(puttNum,"zonaErrorDeseada",next);
+  }
 
   return(
     <div style={{marginBottom:"14px",background:L?"#e8f0e8":"#0d150d",border:`1px solid ${strokeC}`,borderRadius:"8px",padding:"12px"}}>
-
-      {/* ── ZONA DESEADA (1 selección) ── */}
-      <div style={{marginBottom:"12px"}}>
-        <label style={{...HL.lbl,color:L?"#3a6a3a":"#7aaa7a"}}>Zona deseada</label>
-        <div style={{display:"flex",justifyContent:"center"}}>
-          <GreenDiagram selected={zonaDeseada?[zonaDeseada]:[]} onToggle={readonly?()=>{}:toggleZonaDeseada} readonly={readonly} lightMode={L} gold={gold} maxSel={1} size={162}/>
-        </div>
-      </div>
-
-      {/* ── ZONA DE ERROR DESEADA (hasta 4 selecciones) ── */}
-      <div style={{marginBottom:"12px",paddingTop:"10px",borderTop:`1px solid ${strokeC}`}}>
-        <label style={{...HL.lbl,color:L?"#3a6a3a":"#7aaa7a"}}>Zona de error deseada <span style={{opacity:0.7,textTransform:"none",letterSpacing:0}}>(hasta 4)</span></label>
-        <div style={{display:"flex",justifyContent:"center"}}>
-          <GreenDiagram selected={zonaErrorDeseada} onToggle={readonly?()=>{}:toggleZonaError} readonly={readonly} lightMode={L} gold={gold} maxSel={4} size={162}/>
-        </div>
-      </div>
-
-      {/* ── DETALLE POR PUTT ── */}
       {Array.from({length:n},(_,i)=>{
         const puttNum=i+1; // display 1-based
         const puttData=pd[puttNum]||{};
         const dist=puttData.dist||"";
         const zonaQuedo=puttData.zonaQuedo||[];
         const isLast=i===n-1;
+        const plan=planDe(puttNum);
         return(
-          <div key={i} style={{paddingTop:"10px",borderTop:`1px solid ${strokeC}`,marginTop:"4px"}}>
+          <div key={i} style={{paddingTop:i===0?"0":"10px",borderTop:i===0?"none":`1px solid ${strokeC}`,marginTop:i===0?"0":"4px"}}>
             <div style={{display:"flex",alignItems:"center",gap:"8px",marginBottom:"6px"}}>
               <span style={{color:gold,fontSize:"12px",fontWeight:"bold",minWidth:"52px"}}>Putt {puttNum}</span>
               <div style={{flex:1}}>
@@ -1655,6 +1736,19 @@ function PuttDiagram({putts,puttsDetalle,onChange,readonly,lightMode,gold,HL,smI
                   disabled={readonly}
                   onChange={e=>updPutt(puttNum,"dist",e.target.value)}
                 />
+              </div>
+            </div>
+            {/* Plan de la jugada: en todos los putts, incluido el último */}
+            <div style={{marginBottom:"10px"}}>
+              <label style={{...HL.lbl,color:L?"#3a6a3a":"#7aaa7a"}}>Zona deseada</label>
+              <div style={{display:"flex",justifyContent:"center"}}>
+                <GreenDiagram selected={plan.deseada?[plan.deseada]:[]} onToggle={readonly?()=>{}:id=>toggleDeseada(puttNum,id)} readonly={readonly} lightMode={L} gold={gold} maxSel={1} size={162}/>
+              </div>
+            </div>
+            <div style={{marginBottom:"10px"}}>
+              <label style={{...HL.lbl,color:L?"#3a6a3a":"#7aaa7a"}}>Zona de error deseada <span style={{opacity:0.7,textTransform:"none",letterSpacing:0}}>(hasta 4)</span></label>
+              <div style={{display:"flex",justifyContent:"center"}}>
+                <GreenDiagram selected={plan.error} onToggle={readonly?()=>{}:id=>toggleError(puttNum,id)} readonly={readonly} lightMode={L} gold={gold} maxSel={4} size={162}/>
               </div>
             </div>
             {!isLast&&(
@@ -6471,7 +6565,10 @@ function App(){
     const u=lsGet("session");
     if(!u)return false;
     const saved=lsGet("nav:"+u.username);
-    return saved?.newRound||false;
+    if(saved?.newRound)return true;
+    // Si quedó una vuelta sin terminar (app cerrada, llamada, etc.), abrir directo ahí para retomarla
+    if(!u.isCoach){const dr=lsGet("draft:"+u.username);if(dr&&dr.meta&&dr.meta.courseId)return true;}
+    return false;
   });
 
   // Interceptar flecha atrás del navegador/celular
