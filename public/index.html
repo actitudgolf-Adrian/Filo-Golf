@@ -882,7 +882,7 @@ function Auth({onLogin}){
         <div style={{textAlign:"center",marginBottom:"28px"}}>
           <div style={{fontSize:"52px",color:gold}}>φ</div>
           <div style={{fontSize:"13px",letterSpacing:"4px",color:gold,textTransform:"uppercase"}}>Filo Golf</div>
-          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v62</div>
+          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v62b</div>
         </div>
         <div style={S.card}>
           <div style={{display:"flex",gap:"8px",marginBottom:"16px"}}>
@@ -3060,7 +3060,7 @@ function NewRound({user,onSave,onCancel,editRound}){
         </div>);
       })()}
       <div style={{display:"flex",alignItems:"center",gap:"10px",marginBottom:"16px"}}>
-        <button style={S.btn("g")} onClick={()=>{const hayDatos=Object.values(holes||{}).some(h=>h&&(h.shots||h.par||h.putts||(h.tirosGreen||[]).length||(h.tirosAvance||[]).some(tiroACargado)));if(!hayDatos)lsSet(DRAFT_KEY,null);onCancel();}}>← Volver</button>
+        <button style={S.btn("g")} onClick={()=>{const hayDatos=Object.values(holes||{}).some(h=>h&&(h.shots||h.par||h.putts||(h.tirosGreen||[]).length||(h.tirosAvance||[]).some(tiroACargado)));if(!hayDatos){lsSet(DRAFT_KEY,null);if(step===2&&!editRound){setStep(1);return;}}onCancel();}}>← Volver</button>
         <div style={{fontSize:"14px",color:gold,letterSpacing:"2px",textTransform:"uppercase"}}>{editRound?"✏️ Editar Vuelta":"Nueva Vuelta"}</div>
       </div>
       {showDraftBanner&&(
