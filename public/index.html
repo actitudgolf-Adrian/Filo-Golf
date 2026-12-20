@@ -166,9 +166,11 @@ function calcStats(rounds){
   const n=rounds.length;
   const totalHoles=rounds.reduce((s,r)=>s+Object.keys(r.holes||{}).length,0);
   const avgGross=(rounds.reduce((s,r)=>s+(r.totalShots||0),0)/n).toFixed(1);
-  const avgNeto=(rounds.reduce((s,r)=>s+((r.totalShots||0)-(r.hcp||0)),0)/n).toFixed(1);
+  // Neto solo con vueltas de 18 hoyos (el HCP completo no aplica a vueltas parciales)
+  const r18=rounds.filter(r=>Math.max(parseInt(r.numHoles)||0,Object.keys(r.holes||{}).length)>=18);
+  const avgNeto=r18.length?(r18.reduce((s,r)=>s+((r.totalShots||0)-(r.hcp||0)),0)/r18.length).toFixed(1):"—";
   const best=Math.min(...rounds.map(r=>r.totalShots||999));
-  const bestNeto=Math.min(...rounds.map(r=>(r.totalShots||0)-(r.hcp||0)));
+  const bestNeto=r18.length?Math.min(...r18.map(r=>(r.totalShots||0)-(r.hcp||0))):"—";
   const totalPutts=rounds.reduce((s,r)=>s+(r.totalPutts||0),0);
   const totalChips=rounds.reduce((s,r)=>s+(r.totalChips||0),0);
   const totalBunker=rounds.reduce((s,r)=>s+(r.totalBunker||0),0);
@@ -335,7 +337,7 @@ function HoleAnalysis({rounds}){
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
                 <div>
                   <div style={{color:"#f5ead0",fontSize:"14px",fontWeight:"bold"}}>{l}</div>
-                  <div style={{color:"#b09050",fontSize:"10px"}}>{sub} · {st.n} hoyos</div>
+                  <div style={{color:"#b09050",fontSize:"10px"}}>{sub} · {st.n} {st.n===1?"hoyo":"hoyos"}</div>
                 </div>
                 <div style={{textAlign:"right"}}>
                   <div style={{color:colorDiff(st.avgDiff),fontSize:"22px",fontWeight:"bold"}}>{parseFloat(st.avgDiff)>=0?"+":""}{st.avgDiff}</div>
@@ -371,7 +373,7 @@ function HoleAnalysis({rounds}){
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
                 <div>
                   <div style={{color:"#f5ead0",fontSize:"14px",fontWeight:"bold"}}>{l}</div>
-                  <div style={{color:"#b09050",fontSize:"10px"}}>{sub} · {st.n} hoyos</div>
+                  <div style={{color:"#b09050",fontSize:"10px"}}>{sub} · {st.n} {st.n===1?"hoyo":"hoyos"}</div>
                 </div>
                 <div style={{textAlign:"right"}}>
                   <div style={{color:colorDiff(st.avgDiff),fontSize:"22px",fontWeight:"bold"}}>{parseFloat(st.avgDiff)>=0?"+":""}{st.avgDiff}</div>
@@ -408,7 +410,7 @@ function StatsView({rounds,hcp,isCoach}){
       <div style={{color:"#b09050",fontSize:"10px",letterSpacing:"2px",textTransform:"uppercase",marginBottom:"10px"}}>Score</div>
       <div style={{...S.g2,marginBottom:"8px"}}>
         <StatCard label="PROM. GROSS" value={st.avgGross} sub={"mejor: "+(st.best===999?"—":st.best)}/>
-        <StatCard label="PROM. NETO" value={st.avgNeto} sub={"mejor: "+st.bestNeto}/>
+        <StatCard label="PROM. NETO" value={st.avgNeto} sub={st.avgNeto==="—"?"solo vueltas de 18 hoyos":"mejor: "+st.bestNeto}/>
       </div>
       <div style={{color:"#b09050",fontSize:"10px",letterSpacing:"2px",textTransform:"uppercase",marginBottom:"10px",marginTop:"6px"}}>Putting</div>
       <div style={{...S.g2,marginBottom:"8px"}}>
@@ -611,7 +613,7 @@ function GreenStats({rounds}){
                       <div style={{color:"#f5ead0",fontSize:"13px"}}>{rng.l} yds</div>
                       <div style={{textAlign:"right"}}>
                         <span style={{color:col,fontSize:"18px",fontWeight:"bold"}}>{avg}</span>
-                        <span style={{color:"#b09050",fontSize:"10px",marginLeft:"5px"}}>golpes prom · {d.n} hoyos</span>
+                        <span style={{color:"#b09050",fontSize:"10px",marginLeft:"5px"}}>golpes prom · {d.n} {d.n===1?"hoyo":"hoyos"}</span>
                       </div>
                     </div>
                   );
@@ -622,7 +624,7 @@ function GreenStats({rounds}){
               <div style={{color:"#b09050",fontSize:"10px",letterSpacing:"1px",textTransform:"uppercase",marginBottom:"8px"}}>Evolución por vuelta</div>
               {gpRondas.slice().reverse().map((r,i)=>{
                 const col=r.gp===0?"#8e8":r.gp<=2?"#C9A84C":"#e88";
-                const fecha=r.fecha?new Date(r.fecha).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit"}):"";
+                const fecha=(()=>{const m=String(r.fecha||"").match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[3]+"/"+m[2];return r.fecha?new Date(r.fecha).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit"}):"";})();
                 const barW=Math.min(100,r.gp/Math.max(...gpRondas.map(x=>x.gp))*100||0);
                 return(
                   <div key={i} style={{display:"flex",alignItems:"center",gap:"8px",padding:"5px 0",borderBottom:"1px solid #2a2010"}}>
@@ -631,7 +633,7 @@ function GreenStats({rounds}){
                       <div style={{width:barW+"%",height:"100%",background:col,borderRadius:"2px",transition:"width 0.3s"}}/>
                     </div>
                     <div style={{color:col,fontSize:"14px",fontWeight:"bold",minWidth:"24px",textAlign:"right"}}>{r.gp}</div>
-                    <div style={{color:"#b09050",fontSize:"9px",minWidth:"28px"}}>{r.numHoles}h</div>
+                    <div style={{color:"#b09050",fontSize:"9px",minWidth:"44px"}}>{r.numHoles} {parseInt(r.numHoles)===1?"hoyo":"hoyos"}</div>
                   </div>
                 );
               })}
@@ -880,7 +882,7 @@ function Auth({onLogin}){
         <div style={{textAlign:"center",marginBottom:"28px"}}>
           <div style={{fontSize:"52px",color:gold}}>φ</div>
           <div style={{fontSize:"13px",letterSpacing:"4px",color:gold,textTransform:"uppercase"}}>Filo Golf</div>
-          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v61b</div>
+          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v62</div>
         </div>
         <div style={S.card}>
           <div style={{display:"flex",gap:"8px",marginBottom:"16px"}}>
@@ -1464,7 +1466,8 @@ function BunkerDetalle({t,i,updBunker,lightMode,username}){
     btn:v=>({background:v==="p"?`linear-gradient(135deg,${gold},#a8822a)`:v==="d"?L?"#ffdddd":"#5a1a1a":L?"#e8e0d0":"#2d2720",color:v==="p"?"#1a1612":v==="d"?L?"#c02020":"#f5ead0":L?"#5a3010":"#f5ead0",border:v==="g"?`1px solid ${L?"#c8a84c":"#7a6030"}`:"none",borderRadius:"4px",padding:"9px 15px",fontSize:"13px",cursor:"pointer",fontWeight:"bold"}),
   };
   const ASIENTO_BNK=["Normal","Enterrada","Mucha arena suelta","Duro y seco","Húmedo","Otro"];
-  const ZONA_ND_BNK=["Zona chip","Corto","Largo","Búnker","Agua","OB","Injugable"];
+  const ZONAS_FUERA_BNK=["Zona chip","Búnker opuesto","Fairway centro","Fairway izq","Fairway der","Rough izq","Rough der"];
+  const ZONA_ND_BNK=[...ZONAS_FUERA_BNK,"Corto","Largo","Búnker","Agua","OB","Injugable"];
   function togAsiento(val){
     const cur=t.asientoB||[];
     updBunker(i,"asientoB",cur.includes(val)?cur.filter(x=>x!==val):[...cur,val].slice(0,2));
@@ -1512,7 +1515,11 @@ function BunkerDetalle({t,i,updBunker,lightMode,username}){
             <GreenZoneSelector label="Zona elegida" value={t.zonaElegB||null} onChange={v=>updBunker(i,"zonaElegB",v)} multi={false} lightMode={L} size="sm" pinLabel={true}/>
           </div>
           <div style={{marginBottom:"8px"}}>
-            <GreenZoneSelector label="Zona de errada deseada" value={t.zonaErradaB||[]} onChange={v=>updBunker(i,"zonaErradaB",v)} multi={true} maxSel={4} lightMode={L} size="sm" pinLabel={true}/>
+            <GreenZoneSelector label="Zona de errada deseada" value={t.zonaErradaB||[]} onChange={v=>updBunker(i,"zonaErradaB",[...v.filter(z=>!ZONAS_FUERA_BNK.includes(z)),...(t.zonaErradaB||[]).filter(z=>ZONAS_FUERA_BNK.includes(z))].slice(0,4))} multi={true} maxSel={4-(t.zonaErradaB||[]).filter(z=>ZONAS_FUERA_BNK.includes(z)).length} lightMode={L} size="sm" pinLabel={true}/>
+            <label style={{...HL.lbl,fontSize:"10px"}}>Si no se juega al green (hasta 4 en total)</label>
+            <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+              {ZONAS_FUERA_BNK.map(z=>{const sel=(t.zonaErradaB||[]).includes(z);return <button key={z} style={{...HL.btn(sel?"p":"g"),padding:"6px 9px",fontSize:"11px",opacity:(!sel&&(t.zonaErradaB||[]).length>=4)?0.4:1}} onClick={()=>updBunker(i,"zonaErradaB",toggleArr(t.zonaErradaB,z,4))}>{z}</button>;})}
+            </div>
           </div>
           <div style={{marginBottom:"8px"}}>
             <label style={HL.lbl}>Zona donde terminó</label>
@@ -2863,6 +2870,10 @@ function NewRound({user,onSave,onCancel,editRound}){
   const [holes,setHoles]=useState(()=>editRound?{...editRound.holes}:existingDraft?existingDraft.holes:{});
   const [err,setErr]=useState("");
   const [saving,setSaving]=useState(false);
+  const [avisosUI,setAvisosUI]=useState(null);
+  const [avisosMas,setAvisosMas]=useState(false);
+  function mostrarAvisos(bloq,suaves){return new Promise(res=>{setAvisosMas(false);setAvisosUI({bloq,suaves,res});});}
+  function cerrarAvisos(ok){const r=avisosUI&&avisosUI.res;setAvisosUI(null);if(r)r(ok);}
   const [savedConfigs,setSavedConfigs]=useState(()=>({...PRESET_CONFIGS,...(lsGet("configs:"+user.username)||{})}));
   const [showSaveCfg,setShowSaveCfg]=useState(false);
   const [cfgName,setCfgName]=useState("");
@@ -2922,9 +2933,10 @@ function NewRound({user,onSave,onCancel,editRound}){
     const avisos=[];
     for(const h of Object.keys(holes).sort((a,b)=>parseInt(a)-parseInt(b))){
       const hd=holes[h]||{};
-      if(!parseInt(hd.shots)){avisos.push(`Hoyo ${h}: falta cantidad de golpes`);continue;}
+      const sinGolpes=!parseInt(hd.shots);
+      if(sinGolpes)avisos.push(`Hoyo ${h}: falta cantidad de golpes [BLOQUEANTE]`);
       // Validación coherencia total de golpes
-      {
+      if(!sinGolpes){
         const tA=hd.tirosAvance||[];
         const tG=hd.tirosGreen||[];
         const nA=parseInt(hd.par)===3?tA.filter(tiroACargado).length:tA.length;const nG=tG.length;
@@ -2989,17 +3001,11 @@ function NewRound({user,onSave,onCancel,editRound}){
     }
     const bloqueantes=avisos.filter(a=>a.includes("confundiste")||a.includes("falta completar el contador")||a.includes("[BLOQUEANTE]"));
     const suaves=avisos.filter(a=>!bloqueantes.includes(a));
-    if(bloqueantes.length){
-      const msg="🚫 No se puede guardar:\n\n• "+bloqueantes.map(a=>a.replace(" [BLOQUEANTE]","")).join("\n• ");
-      setErr(msg);
-      window.alert(msg);
-      return;
-    }
-    if(suaves.length){
-      const msg="⚠️ Datos incompletos:\n\n• "+suaves.slice(0,8).join("\n• ")+(suaves.length>8?`\n• ...y ${suaves.length-8} más`:"");
-      setErr(msg);
-      if(!window.confirm(msg+"\n\n¿Guardar de todas formas?"))return;
+    if(bloqueantes.length||suaves.length){
+      const bl=bloqueantes.map(a=>a.replace(" [BLOQUEANTE]",""));
       setErr("");
+      const ok=await mostrarAvisos(bl,suaves);
+      if(bl.length||!ok)return;
     }
     setSaving(true);
     try{
@@ -3032,6 +3038,27 @@ function NewRound({user,onSave,onCancel,editRound}){
 
   return(
     <div style={S.page}>
+      {avisosUI&&(()=>{
+        const {bloq,suaves}=avisosUI;
+        const todos=[...bloq.map(t=>({t,b:true})),...suaves.map(t=>({t,b:false}))];
+        const LIM=6;
+        const vis=avisosMas?todos:todos.slice(0,LIM);
+        return(
+        <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.8)",zIndex:9999,display:"flex",alignItems:"center",justifyContent:"center",padding:"16px"}}>
+          <div style={{background:"#1a1610",border:"1px solid "+(bloq.length?"#a03030":gold),borderRadius:"10px",padding:"18px",maxWidth:"520px",width:"100%",maxHeight:"85vh",overflowY:"auto"}}>
+            <div style={{fontSize:"14px",color:bloq.length?"#e07070":gold,fontWeight:"bold",marginBottom:"10px"}}>{bloq.length?"🚫 No se puede guardar todavía":"⚠️ Datos incompletos"}</div>
+            {bloq.length>0&&<div style={{fontSize:"11px",color:"#c0a080",marginBottom:"8px"}}>Corregí lo marcado en rojo. Abajo ves también lo que falta completar.</div>}
+            {vis.map((x,i)=>(<div key={i} style={{fontSize:"12px",color:x.b?"#e07070":"#d8c8a0",padding:"4px 0",borderBottom:"1px solid #2a2418"}}>{x.b?"🚫 ":"• "}{x.t}</div>))}
+            {todos.length>LIM&&<button style={{...S.btn("g"),marginTop:"8px",fontSize:"11px",padding:"6px 10px"}} onClick={()=>setAvisosMas(m=>!m)}>{avisosMas?"Leer menos":"Leer más ("+(todos.length-LIM)+" más)"}</button>}
+            <div style={{display:"flex",gap:"8px",marginTop:"14px"}}>
+              {bloq.length>0
+                ?<button style={{...S.btn("p"),flex:1,padding:"10px"}} onClick={()=>cerrarAvisos(false)}>Entendido, voy a corregir</button>
+                :<><button style={{...S.btn("g"),flex:1,padding:"10px"}} onClick={()=>cerrarAvisos(false)}>Volver a completar</button>
+                  <button style={{...S.btn("p"),flex:1,padding:"10px"}} onClick={()=>cerrarAvisos(true)}>Guardar de todas formas</button></>}
+            </div>
+          </div>
+        </div>);
+      })()}
       <div style={{display:"flex",alignItems:"center",gap:"10px",marginBottom:"16px"}}>
         <button style={S.btn("g")} onClick={()=>{const hayDatos=Object.values(holes||{}).some(h=>h&&(h.shots||h.par||h.putts||(h.tirosGreen||[]).length||(h.tirosAvance||[]).some(tiroACargado)));if(!hayDatos)lsSet(DRAFT_KEY,null);onCancel();}}>← Volver</button>
         <div style={{fontSize:"14px",color:gold,letterSpacing:"2px",textTransform:"uppercase"}}>{editRound?"✏️ Editar Vuelta":"Nueva Vuelta"}</div>
