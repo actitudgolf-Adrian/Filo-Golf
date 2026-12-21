@@ -25,7 +25,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <body>
 <div id="root"></div>
 <script type="text/babel">
-const {useState,useEffect,useMemo}=React;
+const {useState,useEffect,useMemo,useRef}=React;
 const gold="#C9A84C";
 
 const SB_URL="https://qrkxzgwycuvtirlurmec.supabase.co";
@@ -882,7 +882,7 @@ function Auth({onLogin}){
         <div style={{textAlign:"center",marginBottom:"28px"}}>
           <div style={{fontSize:"52px",color:gold}}>φ</div>
           <div style={{fontSize:"13px",letterSpacing:"4px",color:gold,textTransform:"uppercase"}}>Filo Golf</div>
-          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v62c</div>
+          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v63a1</div>
         </div>
         <div style={S.card}>
           <div style={{display:"flex",gap:"8px",marginBottom:"16px"}}>
@@ -3011,13 +3011,16 @@ function NewRound({user,onSave,onCancel,editRound}){
     try{
       const id=editRound?editRound.id:Date.now().toString();
       const createdAt=editRound?editRound.createdAt||editRound.created_at||Date.now():Date.now();
-      const round={id,username:user.username,playerName:user.name,courseId:meta.courseId,courseName:course?.name,date:meta.date,format:meta.format,tipo:meta.tipo||"Práctica",hcp:parseFloat(meta.hcp)||0,hcpT:meta.hcpT,numHoles:holeCount,holes,plan0,totalShots,totalPutts,totalChips,totalBunker,createdAt};
+      // Foto del perfil del jugador al guardar la vuelta (se conserva la original si se edita una vuelta ya guardada)
+      const snapPerfil={...perfilSnapshot(lsGet("notas:"+user.username)||{}),fecha:Date.now()};
+      const plan0Guardar={...plan0,__perfil:plan0.__perfil||snapPerfil};
+      const round={id,username:user.username,playerName:user.name,courseId:meta.courseId,courseName:course?.name,date:meta.date,format:meta.format,tipo:meta.tipo||"Práctica",hcp:parseFloat(meta.hcp)||0,hcpT:meta.hcpT,numHoles:holeCount,holes,plan0:plan0Guardar,totalShots,totalPutts,totalChips,totalBunker,createdAt};
       lsSet("round:"+id,round);
       if(!editRound){const idx=lsGet("rounds:"+user.username)||[];if(!idx.includes(id)){idx.push(id);lsSet("rounds:"+user.username,idx);}}
       // Mark as pending sync
       const pending=lsGet("pending:"+user.username)||[];if(!pending.includes(id)){pending.push(id);lsSet("pending:"+user.username,pending);}
       // Try to sync now
-      const ok=await sbU("rounds",{id,username:user.username,player_name:user.name,course_id:meta.courseId,course_name:course?.name,date:meta.date,format:meta.format,tipo:meta.tipo||"Práctica",hcp:parseFloat(meta.hcp)||0,hcpt:meta.hcpT,num_holes:holeCount,holes,plan0:Object.keys(plan0||{}).length?plan0:null,total_shots:totalShots,total_putts:totalPutts,total_chips:totalChips,total_bunker:totalBunker,created_at:createdAt});
+      const ok=await sbU("rounds",{id,username:user.username,player_name:user.name,course_id:meta.courseId,course_name:course?.name,date:meta.date,format:meta.format,tipo:meta.tipo||"Práctica",hcp:parseFloat(meta.hcp)||0,hcpt:meta.hcpT,num_holes:holeCount,holes,plan0:plan0Guardar,total_shots:totalShots,total_putts:totalPutts,total_chips:totalChips,total_bunker:totalBunker,created_at:createdAt});
       if(ok){const p=lsGet("pending:"+user.username)||[];lsSet("pending:"+user.username,p.filter(x=>x!==id));}
       lsSet(DRAFT_KEY,null); // borrar borrador al guardar exitosamente
       onSave(editRound?round:null);
@@ -3721,6 +3724,28 @@ function Stats({user}){
   );
 }
 
+// ─── Perfil ampliado (v63a1) ─────────────────────────────────────
+// Se guarda dentro de notas.__perfil (misma columna "notas" de Supabase, sin columnas nuevas)
+const EJ_ESTADOS={
+  emocion:["Calma","Confianza serena","Alegría","Curiosidad"],
+  cuerpo:["Hombros sueltos","Respiración lenta","Manos tranquilas","Cara relajada"],
+  mente:["Mente calma","Foco en el objetivo","Mente presente","Sin juicio"],
+  conversacion:["Estoy acá, un tiro a la vez","Elijo y confío en mi decisión","Respiro y decido","Me hablo con respeto"]
+};
+const ESTADOS_TIT={emocion:"Emoción ideal",cuerpo:"Cuerpo ideal",mente:"Mente ideal",conversacion:"Conversación ideal"};
+function perfilSnapshot(np){
+  const px=(np&&np.__perfil)||{};
+  const est={};
+  ["emocion","cuerpo","mente","conversacion"].forEach(k=>{est[k]=((px.estados&&px.estados[k])||[]).map(x=>(x.v||"").trim()).filter(Boolean);});
+  const z={};
+  ZONES.forEach(zn=>{if(np&&np[zn])z[zn]=np[zn];});
+  if(np&&np["Nota general"])z["Nota general"]=np["Nota general"];
+  return{z,estados:est,paraQue:px.paraQue||"",jugarBien:{texto:(px.jugarBien&&px.jugarBien.texto)||"",tipos:(px.jugarBien&&px.jugarBien.tipos)||[]},embocar:px.embocar||"",tiro:px.tiro||"",estrategia:px.estrategia||""};
+}
+function perfilTieneContenido(sn){
+  return !!(Object.keys(sn.z).length||Object.values(sn.estados).some(a=>a.length)||sn.paraQue||sn.jugarBien.texto||sn.jugarBien.tipos.length||sn.embocar||sn.tiro||sn.estrategia);
+}
+
 function Profile({user,onUpdate}){
   const [f,setF]=useState({hcp:user.hcp||18,hcpT:user.hcpT||"libre"});
   const [notas,setNotas]=useState(()=>lsGet("notas:"+user.username)||{});
@@ -3728,7 +3753,35 @@ function Profile({user,onUpdate}){
   const [bolsa,setBolsa]=useState(()=>lsGet("bolsa:"+user.username)||[]);
   const [msg,setMsg]=useState("");
   const [recNota,setRecNota]=useState("idle");
-  function startVoiceNota(z){
+  const px=notas.__perfil||{};
+  const setPx=fn=>setNotas(n=>({...n,__perfil:fn(n.__perfil||{})}));
+  const baseRef=useRef(JSON.stringify(perfilSnapshot(lsGet("notas:"+user.username)||{})));
+  const [pideCambio,setPideCambio]=useState(false);
+  const [textoCambio,setTextoCambio]=useState("");
+  const [verCambios,setVerCambios]=useState(false);
+  const slotsDe=k=>(px.estados&&px.estados[k])||EJ_ESTADOS[k].map((_,i)=>({ej:i,v:""}));
+  const setSlots=(k,arr)=>setPx(p=>({...p,estados:{...(p.estados||{}),[k]:arr}}));
+  function updSlot(k,i,v){setSlots(k,slotsDe(k).map((x,j)=>j===i?{...x,v}:x));}
+  function addSlot(k){setSlots(k,[...slotsDe(k),{ej:-1,v:""}]);}
+  function delSlot(k,i){
+    const x=slotsDe(k)[i];
+    if(x&&x.v&&x.v.trim()&&!window.confirm("¿Estás seguro de eliminar «"+x.v.trim()+"»?"))return;
+    setSlots(k,slotsDe(k).filter((_,j)=>j!==i));
+  }
+  function reponer(k){
+    const act=slotsDe(k);
+    const faltan=EJ_ESTADOS[k].map((_,i)=>i).filter(i=>!act.some(x=>x.ej===i));
+    if(!faltan.length){alert("Ya están todos los ejemplos.");return;}
+    setSlots(k,[...act,...faltan.map(i=>({ej:i,v:""}))]);
+  }
+  function restaurarTodo(k){
+    if(!window.confirm("¿Estás seguro de que querés eliminar lo escrito en «"+ESTADOS_TIT[k]+"» y volver a los ejemplos?"))return;
+    setSlots(k,EJ_ESTADOS[k].map((_,i)=>({ej:i,v:""})));
+  }
+  const jb=px.jugarBien||{texto:"",tipos:[]};
+  const soloResultado=(jb.tipos||[]).includes("resultado")&&!(jb.tipos||[]).includes("estrategia");
+  function toggleTipoJB(t){setPx(p=>{const cur=(p.jugarBien&&p.jugarBien.tipos)||[];const nx=cur.includes(t)?cur.filter(x=>x!==t):[...cur,t];return{...p,jugarBien:{...(p.jugarBien||{texto:""}),tipos:nx}};});}
+  function startVoiceNota(z,apply){
     if(!navigator.onLine){alert("📶 Sin conexión — el micrófono requiere internet.");return;}
     if(!('webkitSpeechRecognition' in window||'SpeechRecognition' in window)){alert("⚠️ Reconocimiento de voz no disponible en este dispositivo.");return;}
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -3736,7 +3789,7 @@ function Profile({user,onUpdate}){
     rec.lang="es-AR";rec.interimResults=false;rec.maxAlternatives=1;rec.continuous=false;
     setRecNota(z);
     const timeout=setTimeout(()=>{try{rec.stop();}catch(e){}setRecNota("error");setTimeout(()=>setRecNota("idle"),2000);},120000);
-    rec.onresult=e=>{clearTimeout(timeout);const txt=e.results[0][0].transcript;setNotas(n=>({...n,[z]:(n[z]||"")+(n[z]?" ":"")+txt}));setRecNota("done");setTimeout(()=>setRecNota("idle"),2000);};
+    rec.onresult=e=>{clearTimeout(timeout);const txt=e.results[0][0].transcript;if(apply)apply(txt);else setNotas(n=>({...n,[z]:(n[z]||"")+(n[z]?" ":"")+txt}));setRecNota("done");setTimeout(()=>setRecNota("idle"),2000);};
     rec.onerror=()=>{clearTimeout(timeout);setRecNota("error");setTimeout(()=>setRecNota("idle"),2000);};
     rec.start();
   }
@@ -3745,10 +3798,24 @@ function Profile({user,onUpdate}){
     setBolsa(prev=>prev.includes(palo)?prev.filter(p=>p!==palo):[...prev,palo]);
   }
 
-  async function save(){
+  function pedirGuardar(){
+    const actual=JSON.stringify(perfilSnapshot(notas));
+    let base=null;try{base=JSON.parse(baseRef.current);}catch(e){}
+    if(base&&perfilTieneContenido(base)&&actual!==baseRef.current){setTextoCambio("");setPideCambio(true);return;}
+    save("");
+  }
+  async function save(notaCambio){
+    setPideCambio(false);
+    let notasFin=notas;
+    if(notaCambio&&notaCambio.trim()){
+      const px0=notas.__perfil||{};
+      notasFin={...notas,__perfil:{...px0,cambios:[...(px0.cambios||[]),{f:Date.now(),t:notaCambio.trim()}].slice(-50)}};
+      setNotas(notasFin);
+    }
     const u={...user,hcp:parseFloat(f.hcp)||0,hcpT:f.hcpT};
-    lsSet("user:"+user.username,{...u,pass:lsGet("pass:"+user.username)});lsSet("session",u);lsSet("notas:"+user.username,notas);lsSet("bolsa:"+user.username,bolsa);
-    const ok=await sbU("users",{username:user.username,name:user.name,hcp:parseFloat(f.hcp)||0,hcpt:f.hcpT,notas,bolsa,joined_at:user.joinedAt||Date.now()},"username");
+    lsSet("user:"+user.username,{...u,pass:lsGet("pass:"+user.username)});lsSet("session",u);lsSet("notas:"+user.username,notasFin);lsSet("bolsa:"+user.username,bolsa);
+    const ok=await sbU("users",{username:user.username,name:user.name,hcp:parseFloat(f.hcp)||0,hcpt:f.hcpT,notas:notasFin,bolsa,joined_at:user.joinedAt||Date.now()},"username");
+    baseRef.current=JSON.stringify(perfilSnapshot(notasFin));
     onUpdate(u);setMsg(ok?"✓ Perfil actualizado.":"✓ Guardado localmente (sin conexión).");
   }
 
@@ -3785,6 +3852,78 @@ function Profile({user,onUpdate}){
           ))}
         </div>
         <div style={{borderTop:"1px solid #5a4a20",paddingTop:"14px",marginBottom:"14px"}}>
+          <div style={{color:gold,fontSize:"12px",letterSpacing:"2px",textTransform:"uppercase",marginBottom:"4px"}}>Mi manera de jugar</div>
+          <div style={{color:"#b09050",fontSize:"11px",marginBottom:"12px"}}>Todo lo que escribas acá es tuyo: lo editás solo vos acá en tu Perfil. Tu coach puede leerlo para repreguntarte, pero no lo modifica.</div>
+          <div style={{marginBottom:"14px"}}>
+            <div style={{display:"flex",alignItems:"center",gap:"8px",marginBottom:"4px"}}>
+              <label style={{...S.lbl,marginBottom:0,flex:1}}>¿Para qué jugás al golf?</label>
+              {voiceBtn(recNota,"paraQue",()=>startVoiceNota("paraQue",t=>setPx(p=>({...p,paraQue:(p.paraQue||"")+(p.paraQue?" ":"")+t}))),false)}
+            </div>
+            <textarea style={{...S.inp,minHeight:"60px",resize:"vertical"}} placeholder="Ej.: para disfrutar de estar presente en cada tiro / para compartir con amigos / para ver volar la pelota / para hacer una cantidad de golpes..." value={px.paraQue||""} onChange={e=>setPx(p=>({...p,paraQue:e.target.value}))}/>
+          </div>
+          <div style={{marginBottom:"14px"}}>
+            <div style={{display:"flex",alignItems:"center",gap:"8px",marginBottom:"4px"}}>
+              <label style={{...S.lbl,marginBottom:0,flex:1}}>Para mí jugar bien es…</label>
+              {voiceBtn(recNota,"jugarBien",()=>startVoiceNota("jugarBien",t=>setPx(p=>({...p,jugarBien:{...(p.jugarBien||{tipos:[]}),texto:((p.jugarBien&&p.jugarBien.texto)||"")+((p.jugarBien&&p.jugarBien.texto)?" ":"")+t}}))),false)}
+            </div>
+            <textarea style={{...S.inp,minHeight:"60px",resize:"vertical"}} placeholder="Escribilo con tus palabras..." value={jb.texto||""} onChange={e=>setPx(p=>({...p,jugarBien:{...(p.jugarBien||{tipos:[]}),texto:e.target.value}}))}/>
+            <div style={{color:"#b09050",fontSize:"11px",margin:"8px 0 5px"}}>Mi manera de jugar bien es (podés marcar las dos):</div>
+            {[["resultado","Lograr un resultado: cantidad de golpes, pegarle bien a la pelota"],["estrategia","Jugar respetando mi estrategia, mi manera de buscar estar presente en cada tiro"]].map(([t,l])=>{
+              const on=(jb.tipos||[]).includes(t);
+              return <button key={t} onClick={()=>toggleTipoJB(t)} style={{display:"block",width:"100%",textAlign:"left",padding:"8px 10px",marginBottom:"5px",borderRadius:"6px",border:"1px solid "+(on?"#C9A84C":"#5a4a20"),background:on?"#3a2e00":"transparent",color:on?"#f5ead0":"#a08850",fontSize:"12px",cursor:"pointer"}}>{on?"✓ ":"○ "}{l}</button>;
+            })}
+            {soloResultado&&<div style={{fontSize:"11px",color:"#e0a060",background:"#2a1a08",border:"1px solid #5a3010",borderRadius:"6px",padding:"8px 10px",marginTop:"4px"}}>⚠️ Ojo: la cantidad de golpes y pegarle bien a la pelota no dependen al 100 % de vos. Si tu forma de jugar bien es solo esto, el riesgo de emociones desagradables constantes (frustración, enojo…) es alto.</div>}
+          </div>
+          {[["embocar","Para mí embocar es…","Escribilo con tus palabras..."],["tiro","Mi tiro lo defino con estos recursos…","Ej.: mi respiración, mi rutina, la imagen de la pelota..."],["estrategia","Mi estrategia de juego, sin importar la cancha, es…","Escribila con tus palabras..."]].map(([k,t,ph])=>(
+            <div key={k} style={{marginBottom:"14px"}}>
+              <div style={{display:"flex",alignItems:"center",gap:"8px",marginBottom:"4px"}}>
+                <label style={{...S.lbl,marginBottom:0,flex:1}}>{t}</label>
+                {voiceBtn(recNota,"px_"+k,()=>startVoiceNota("px_"+k,tx=>setPx(p=>({...p,[k]:(p[k]||"")+(p[k]?" ":"")+tx}))),false)}
+              </div>
+              <textarea style={{...S.inp,minHeight:"52px",resize:"vertical"}} placeholder={ph} value={px[k]||""} onChange={e=>setPx(p=>({...p,[k]:e.target.value}))}/>
+            </div>
+          ))}
+        </div>
+        <div style={{borderTop:"1px solid #5a4a20",paddingTop:"14px",marginBottom:"14px"}}>
+          <div style={{color:gold,fontSize:"12px",letterSpacing:"2px",textTransform:"uppercase",marginBottom:"4px"}}>Mis estados ideales</div>
+          <div style={{color:"#b09050",fontSize:"11px",marginBottom:"12px"}}>Los ejemplos en gris son una guía: escribí lo tuyo encima. Podés agregar más con el botón +.</div>
+          {["emocion","cuerpo","mente","conversacion"].map(k=>(
+            <div key={k} style={{marginBottom:"14px"}}>
+              <div style={{color:"#c9b06a",fontSize:"12px",fontWeight:"bold",marginBottom:"5px"}}>{ESTADOS_TIT[k]}</div>
+              {slotsDe(k).map((x,i)=>(
+                <div key={i} style={{display:"flex",gap:"6px",marginBottom:"5px"}}>
+                  <input style={{...S.inp,flex:1}} placeholder={x.ej>=0?EJ_ESTADOS[k][x.ej]:"Escribí lo tuyo..."} value={x.v||""} onChange={e=>updSlot(k,i,e.target.value)}/>
+                  <button style={{...S.btn("g"),padding:"4px 10px"}} onClick={()=>delSlot(k,i)}>✕</button>
+                </div>
+              ))}
+              <div style={{display:"flex",gap:"6px",flexWrap:"wrap",marginTop:"4px"}}>
+                <button style={{...S.btn("g"),fontSize:"11px",padding:"5px 10px"}} onClick={()=>addSlot(k)}>+ Agregar</button>
+                <button style={{...S.btn("g"),fontSize:"11px",padding:"5px 10px"}} onClick={()=>reponer(k)}>Reponer ejemplos</button>
+                <button style={{...S.btn("g"),fontSize:"11px",padding:"5px 10px"}} onClick={()=>restaurarTodo(k)}>Restaurar todo</button>
+              </div>
+            </div>
+          ))}
+        </div>
+        {(px.cambios||[]).length>0&&(
+          <div style={{borderTop:"1px solid #5a4a20",paddingTop:"14px",marginBottom:"14px"}}>
+            <button style={{...S.btn("g"),fontSize:"11px",padding:"6px 10px"}} onClick={()=>setVerCambios(v=>!v)}>{verCambios?"Ocultar":"Ver"} historial de cambios ({(px.cambios||[]).length})</button>
+            {verCambios&&(px.cambios||[]).slice().reverse().map((c,i)=>(
+              <div key={i} style={{fontSize:"12px",color:"#d8c8a0",padding:"6px 0",borderBottom:"1px solid #2a2418"}}><span style={{color:"#b09050"}}>{new Date(c.f).toLocaleDateString("es-AR")} · </span>{c.t}</div>
+            ))}
+          </div>
+        )}
+        {pideCambio&&(
+          <div style={{background:"#2a2010",border:"1px solid "+gold,borderRadius:"8px",padding:"12px",marginBottom:"12px"}}>
+            <div style={{fontSize:"13px",color:gold,fontWeight:"bold",marginBottom:"6px"}}>Cambiaste tu perfil</div>
+            <div style={{fontSize:"11px",color:"#c0a880",marginBottom:"8px"}}>En una línea: ¿qué cambiaste y por qué? Queda en tu historial para comparar tus vueltas antes y después.</div>
+            <input style={S.inp} value={textoCambio} onChange={e=>setTextoCambio(e.target.value)} placeholder="Ej.: cambié mi cuerpo ideal porque..."/>
+            <div style={{display:"flex",gap:"8px",marginTop:"8px"}}>
+              <button style={{...S.btn("g"),flex:1,padding:"9px"}} onClick={()=>save("")}>Guardar sin nota</button>
+              <button style={{...S.btn("p"),flex:1,padding:"9px"}} onClick={()=>save(textoCambio)}>Guardar con nota</button>
+            </div>
+          </div>
+        )}
+        <div style={{borderTop:"1px solid #5a4a20",paddingTop:"14px",marginBottom:"14px"}}>
           <div style={{color:gold,fontSize:"12px",letterSpacing:"2px",textTransform:"uppercase",marginBottom:"4px"}}>Mi Bolsa de Palos</div>
           <div style={{color:"#b09050",fontSize:"11px",marginBottom:"12px"}}>{bolsa.length===0?"Sin palos configurados — seleccioná los que llevás habitualmente":bolsa.length+" palo"+(bolsa.length===1?"":"s")+" configurado"+(bolsa.length===1?"":"s")}</div>
           {BAG_CATS.map(({cat,opts})=>(
@@ -3803,7 +3942,7 @@ function Profile({user,onUpdate}){
             </div>
           ))}
         </div>
-        <button style={{...S.btn("p"),width:"100%",padding:"11px"}} onClick={save}>Guardar cambios</button>
+        <button style={{...S.btn("p"),width:"100%",padding:"11px"}} onClick={pedirGuardar}>Guardar cambios</button>
       </div>
       {Object.keys(configs).length>0&&(
         <div style={S.card}>
