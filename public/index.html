@@ -882,7 +882,7 @@ function Auth({onLogin}){
         <div style={{textAlign:"center",marginBottom:"28px"}}>
           <div style={{fontSize:"52px",color:gold}}>φ</div>
           <div style={{fontSize:"13px",letterSpacing:"4px",color:gold,textTransform:"uppercase"}}>Filo Golf</div>
-          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v63a1b</div>
+          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v63a1c</div>
         </div>
         <div style={S.card}>
           <div style={{display:"flex",gap:"8px",marginBottom:"16px"}}>
@@ -3759,6 +3759,7 @@ function Profile({user,onUpdate}){
   const [pideCambio,setPideCambio]=useState(false);
   const [textoCambio,setTextoCambio]=useState("");
   const [verCambios,setVerCambios]=useState(false);
+  const [verLeerMas,setVerLeerMas]=useState(false);
   const slotsDe=k=>(px.estados&&px.estados[k])||EJ_ESTADOS[k].map((_,i)=>({ej:i,v:""}));
   const setSlots=(k,arr)=>setPx(p=>({...p,estados:{...(p.estados||{}),[k]:arr}}));
   function updSlot(k,i,v){setSlots(k,slotsDe(k).map((x,j)=>j===i?{...x,v}:x));}
@@ -3873,7 +3874,19 @@ function Profile({user,onUpdate}){
               const on=(jb.tipos||[]).includes(t);
               return <button key={t} onClick={()=>toggleTipoJB(t)} style={{display:"block",width:"100%",textAlign:"left",padding:"8px 10px",marginBottom:"5px",borderRadius:"6px",border:"1px solid "+(on?"#C9A84C":"#5a4a20"),background:on?"#3a2e00":"transparent",color:on?"#f5ead0":"#a08850",fontSize:"12px",cursor:"pointer"}}>{on?"✓ ":"○ "}{l}</button>;
             })}
-            {soloResultado&&<div style={{fontSize:"11px",color:"#e0a060",background:"#2a1a08",border:"1px solid #5a3010",borderRadius:"6px",padding:"8px 10px",marginTop:"4px"}}>⚠️ Ojo: la cantidad de golpes y pegarle bien a la pelota no dependen al 100 % de vos. Si tu forma de jugar bien es solo esto, el riesgo de emociones desagradables constantes (frustración, enojo…) es alto.</div>}
+            {soloResultado&&<div style={{fontSize:"11px",color:"#e0a060",background:"#2a1a08",border:"1px solid #5a3010",borderRadius:"6px",padding:"8px 10px",marginTop:"4px"}}>⚠️ Ojo: la cantidad de golpes y pegarle bien a la pelota no dependen al 100 % de vos. Si tu forma de jugar bien es solo esto, el riesgo de emociones desagradables constantes (frustración, enojo…) es alto.
+              <div><button style={{...S.btn("g"),fontSize:"11px",padding:"5px 10px",marginTop:"8px"}} onClick={()=>setVerLeerMas(v=>!v)}>{verLeerMas?"Cerrar":"Leer más"}</button></div>
+              {verLeerMas&&(
+                <div style={{marginTop:"10px",paddingTop:"10px",borderTop:"1px solid #5a3010",color:"#e8d8b8",lineHeight:1.5}}>
+                  <div style={{fontWeight:"bold",color:"#f5ead0",fontSize:"13px",marginBottom:"6px"}}>Por qué necesitás un juego más allá de los golpes</div>
+                  <p style={{margin:"0 0 8px"}}>En el golf, la cantidad de golpes y la calidad con que le pegás a la pelota son el resultado de muchas cosas, y no las podés controlar al 100 % ni predecir antes de salir. Un mismo swing puede dar un tiro excelente o uno malo según el viento, el asiento de la pelota, un rebote, etc.</p>
+                  <p style={{margin:"0 0 8px"}}>Lo que sí depende de vos es cómo jugás cada tiro: tu estrategia, tu rutina, cómo elegís tu cancha, en qué estado estás y cómo te hablás.</p>
+                  <p style={{margin:"0 0 8px"}}>Si tu única vara es el resultado deportivo, cada golpe malo suele condicionar el siguiente y las emociones desagradables se repiten. Si además tenés una manera propia de jugar, que sostenés pase lo que pase, tenés algo firme en lo que apoyarte hasta en los días difíciles.</p>
+                  <p style={{margin:"0 0 8px"}}>Por eso en Filo Golf te pedimos que definas tu manera de jugar: es lo que vas a mirar, y a mejorar, vuelta a vuelta. Al jugador lo construye y lo constituye todo lo que el afuera no puede ver.</p>
+                  <p style={{margin:"0",fontStyle:"italic",color:"#d8c090"}}>«El golf se juega, en gran medida, entre las orejas.» — Bobby Jones</p>
+                </div>
+              )}
+            </div>}
           </div>
           {[["embocar","Para mí embocar es…","Escribilo con tus palabras..."],["tiro","Mi tiro lo defino con estos recursos…","Ej.: mi respiración, mi rutina, la imagen de la pelota..."],["estrategia","Mi estrategia de juego, sin importar la cancha, es…","Escribila con tus palabras..."]].map(([k,t,ph])=>(
             <div key={k} style={{marginBottom:"14px"}}>
