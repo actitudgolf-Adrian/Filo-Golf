@@ -882,7 +882,7 @@ function Auth({onLogin}){
         <div style={{textAlign:"center",marginBottom:"28px"}}>
           <div style={{fontSize:"52px",color:gold}}>φ</div>
           <div style={{fontSize:"13px",letterSpacing:"4px",color:gold,textTransform:"uppercase"}}>Filo Golf</div>
-          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v63a2</div>
+          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v63a2b</div>
         </div>
         <div style={S.card}>
           <div style={{display:"flex",gap:"8px",marginBottom:"16px"}}>
@@ -3740,15 +3740,26 @@ function perfilSnapshot(np){
   const z={};
   ZONES.forEach(zn=>{if(np&&np[zn])z[zn]=np[zn];});
   if(np&&np["Nota general"])z["Nota general"]=np["Nota general"];
-  return{z,estados:est,paraQue:px.paraQue||"",jugarBien:{texto:(px.jugarBien&&px.jugarBien.texto)||"",tipos:(px.jugarBien&&px.jugarBien.tipos)||[]},embocar:px.embocar||"",tiro:px.tiro||"",estrategia:px.estrategia||"",cancha:px.cancha||null};
+  return{z,estados:est,paraQue:px.paraQue||"",jugarBien:{texto:(px.jugarBien&&px.jugarBien.texto)||"",tipos:(px.jugarBien&&px.jugarBien.tipos)||[]},embocar:px.embocar||"",tiro:px.tiro||"",estrategia:px.estrategia||"",cancha:canchaLimpia(px.cancha)};
 }
 function perfilTieneContenido(sn){
-  return !!(Object.keys(sn.z).length||Object.values(sn.estados).some(a=>a.length)||sn.paraQue||sn.jugarBien.texto||sn.jugarBien.tipos.length||sn.embocar||sn.tiro||sn.estrategia||(sn.cancha&&(cfgCanchaDefinida(sn.cancha.base)||Object.values(sn.cancha.sectores||{}).some(x=>cfgCanchaDefinida(x))||(sn.cancha.otras||[]).length)));
+  return !!(Object.keys(sn.z).length||Object.values(sn.estados).some(a=>a.length)||sn.paraQue||sn.jugarBien.texto||sn.jugarBien.tipos.length||sn.embocar||sn.tiro||sn.estrategia||!!sn.cancha);
 }
 
 // ─── Mi cancha por sector (v63a2) ────────────────────────────────
 const SECTORES_CANCHA=[["tee","Desde el tee"],["arrastre","Tiro de arrastre"],["buena","Tiro a buena (recuperación)"],["green","Tiro a green"],["approach","Approach"],["chip","Chip"],["bunker","Búnker"],["cross","Cross búnker"],["sobregreen","Sobre el green"]];
 const FORMAS_CANCHA=[["rect","Cuadrado / rectángulo"],["circulo","Círculo"],["ovalo","Óvalo"],["triangulo","Triángulo"],["otra","Otra forma"]];
+function sectorDef(x){return !!(x&&(x.forma||(x.deseada||"").trim()||(x.errDes||"").trim()||(x.noDes||"").trim()));}
+function canchaLimpia(c){
+  if(!c)return null;
+  const t=x=>(x||"").trim();
+  const sec={};
+  Object.keys(c.sectores||{}).forEach(id=>{const q=c.sectores[id]||{};const o={forma:q.forma||"",deseada:t(q.deseada),errDes:t(q.errDes),noDes:t(q.noDes)};if(sectorDef(o))sec[id]=o;});
+  const otras=(c.otras||[]).map(q=>({nombre:t(q.nombre),forma:q.forma||"",deseada:t(q.deseada),errDes:t(q.errDes),noDes:t(q.noDes)})).filter(o=>o.nombre||sectorDef(o));
+  const formas=FORMAS_CANCHA.map(f=>f[0]).filter(k=>c.formas&&c.formas[k]);
+  if(!formas.length&&!Object.keys(sec).length&&!otras.length)return null;
+  return{unidad:c.unidad==="m"?"m":"yds",formas,sectores:sec,otras};
+}
 function cfgCanchaDefinida(c){
   if(!c)return false;
   const f=c.forma||"rect";
@@ -3790,7 +3801,7 @@ function CanchaPreview({cfg}){
     </svg>
   );
 }
-function CanchaEditor({cfg,onChange,mic,micKey}){
+function CanchaEditor({cfg,onChange,mic,micKey,u}){
   const f=cfg.forma||"rect";
   const num=(k,label,ph)=>(
     <div><label style={{...S.lbl,fontSize:"10px"}}>{label}</label>
@@ -3800,7 +3811,7 @@ function CanchaEditor({cfg,onChange,mic,micKey}){
   const setTri=(i,k,v)=>onChange({tri:tri.map((t,j)=>j===i?{...t,[k]:v}:t)});
   return(
     <div>
-      <div style={{color:"#b09050",fontSize:"11px",marginBottom:"8px"}}>Todas las medidas son en yardas, desde el <b>centro de tu cancha</b>: el punto al que apuntás (puede no ser la bandera).</div>
+      <div style={{color:"#b09050",fontSize:"11px",marginBottom:"8px"}}>Medidas en {u==="m"?"metros":"yardas"}, desde el <b>centro de tu zona deseada</b>.</div>
       <div style={{display:"flex",gap:"5px",flexWrap:"wrap",marginBottom:"10px"}}>
         {FORMAS_CANCHA.map(([k,l])=>{const on=f===k;return <button key={k} onClick={()=>onChange({forma:k})} style={{padding:"6px 10px",borderRadius:"6px",border:"1px solid "+(on?"#C9A84C":"#5a4a20"),background:on?"#3a2e00":"transparent",color:on?"#f5ead0":"#a08850",fontSize:"12px",fontWeight:on?"bold":"normal",cursor:"pointer"}}>{l}</button>;})}
       </div>
@@ -3855,14 +3866,42 @@ function Profile({user,onUpdate}){
   const [verCambios,setVerCambios]=useState(false);
   const [verLeerMas,setVerLeerMas]=useState(false);
   const [abiertoCancha,setAbiertoCancha]=useState("");
-  const cn=px.cancha||{base:{},sectores:{},otras:[]};
-  const setCn=fn=>setPx(p=>({...p,cancha:fn(p.cancha||{base:{},sectores:{},otras:[]})}));
-  const patchBase=patch=>setCn(c=>({...c,base:{...(c.base||{}),...patch}}));
-  const patchSector=(id,patch)=>setCn(c=>({...c,sectores:{...(c.sectores||{}),[id]:{igual:true,...((c.sectores||{})[id]||{}),...patch}}}));
+  const cn=px.cancha||{unidad:"yds",formas:{},sectores:{},otras:[]};
+  const setCn=fn=>setPx(p=>({...p,cancha:fn(p.cancha||{unidad:"yds",formas:{},sectores:{},otras:[]})}));
+  const toggleForma=k=>setCn(c=>({...c,formas:{...(c.formas||{}),[k]:!(c.formas||{})[k]}}));
+  const setUnidad=u=>setCn(c=>({...c,unidad:u}));
+  const patchSector=(id,patch)=>setCn(c=>({...c,sectores:{...(c.sectores||{}),[id]:{...((c.sectores||{})[id]||{}),...patch}}}));
   const patchOtra=(i,patch)=>setCn(c=>({...c,otras:(c.otras||[]).map((x,j)=>j===i?{...x,...patch}:x)}));
-  function addOtra(){setCn(c=>({...c,otras:[...(c.otras||[]),{nombre:"",igual:true}]}));setAbiertoCancha("otra_"+(cn.otras||[]).length);}
-  function delOtra(i){const x=(cn.otras||[])[i];if(x&&(x.nombre||cfgCanchaDefinida(x))&&!window.confirm("¿Estás seguro de eliminar «"+(x.nombre||"esta circunstancia")+"»?"))return;setCn(c=>({...c,otras:(c.otras||[]).filter((_,j)=>j!==i)}));setAbiertoCancha("");}
+  function addOtra(){setCn(c=>({...c,otras:[...(c.otras||[]),{nombre:""}]}));setAbiertoCancha("otra_"+(cn.otras||[]).length);}
+  function delOtra(i){const x=(cn.otras||[])[i];if(x&&((x.nombre||"").trim()||sectorDef(x))&&!window.confirm("¿Estás seguro de eliminar «"+((x.nombre||"").trim()||"esta circunstancia")+"»?"))return;setCn(c=>({...c,otras:(c.otras||[]).filter((_,j)=>j!==i)}));setAbiertoCancha("");}
   const micCancha=(key,apply)=>voiceBtn(recNota,key,()=>startVoiceNota(key,apply),false);
+  const formaLbl=k=>{const f=FORMAS_CANCHA.find(q=>q[0]===k);return f?f[1]:"";};
+  const resumenSec=x=>{if(!sectorDef(x))return "sin definir";const q=[];if(x.forma)q.push(formaLbl(x.forma));if((x.deseada||"").trim())q.push("Deseada: "+x.deseada.trim().slice(0,30)+((x.deseada||"").trim().length>30?"…":""));return q.join(" · ")||"definida";};
+  const camposCancha=(x,patch,k)=>{
+    const campo=(f,tit,ph)=>(
+      <div style={{marginBottom:"10px"}}>
+        <div style={{display:"flex",alignItems:"center",gap:"8px",marginBottom:"4px"}}>
+          <label style={{...S.lbl,marginBottom:0,flex:1,fontSize:"10px"}}>{tit}</label>
+          {micCancha("cn_"+k+"_"+f,t=>patch({[f]:(x[f]||"")+(x[f]?" ":"")+t}))}
+        </div>
+        <textarea style={{...S.inp,minHeight:"48px",resize:"vertical"}} placeholder={ph} value={x[f]||""} onChange={e=>patch({[f]:e.target.value})}/>
+      </div>
+    );
+    const hab=FORMAS_CANCHA.filter(q=>(cn.formas||{})[q[0]]||x.forma===q[0]);
+    return(
+      <div>
+        <label style={{...S.lbl,fontSize:"10px"}}>Forma que uso habitualmente</label>
+        {hab.length===0
+          ?<div style={{color:"#b09050",fontSize:"11px",marginBottom:"10px"}}>Primero habilitá tus formas en «Mis formas», más arriba.</div>
+          :<div style={{display:"flex",gap:"5px",flexWrap:"wrap",marginBottom:"10px"}}>
+            {hab.map(([fk,fl])=>{const on=x.forma===fk;return <button key={fk} onClick={()=>patch({forma:on?"":fk})} style={{padding:"6px 10px",borderRadius:"6px",border:"1px solid "+(on?"#C9A84C":"#5a4a20"),background:on?"#3a2e00":"transparent",color:on?"#f5ead0":"#a08850",fontSize:"12px",fontWeight:on?"bold":"normal",cursor:"pointer"}}>{fl}</button>;})}
+          </div>}
+        {campo("deseada","Zona deseada: dónde quiero que termine la pelota","Con tus palabras...")}
+        {campo("errDes","Errada deseada: si no termina ahí, dónde acepto que termine","Con tus palabras...")}
+        {campo("noDes","Zona no deseada: dónde no quiero que termine","Con tus palabras...")}
+      </div>
+    );
+  };
   const slotsDe=k=>(px.estados&&px.estados[k])||EJ_ESTADOS[k].map((_,i)=>({ej:i,v:""}));
   const setSlots=(k,arr)=>setPx(p=>({...p,estados:{...(p.estados||{}),[k]:arr}}));
   function updSlot(k,i,v){setSlots(k,slotsDe(k).map((x,j)=>j===i?{...x,v}:x));}
@@ -4023,31 +4062,31 @@ function Profile({user,onUpdate}){
         </div>
         <div style={{borderTop:"1px solid #5a4a20",paddingTop:"14px",marginBottom:"14px"}}>
           <div style={{color:gold,fontSize:"12px",letterSpacing:"2px",textTransform:"uppercase",marginBottom:"4px"}}>Mi cancha</div>
-          <div style={{color:"#b09050",fontSize:"11px",marginBottom:"12px"}}>Tu cancha es el lugar del piso al que apuntás en cada tiro. Definila con claridad: cuanto más clara, menos dispersión. Armá una base y, en cada sector, usá la misma o armá una distinta.</div>
-          <div style={{background:"#1a1610",border:"1px solid "+(abiertoCancha==="base"?"#C9A84C":"#3a3020"),borderRadius:"8px",marginBottom:"8px"}}>
-            <button onClick={()=>setAbiertoCancha(abiertoCancha==="base"?"":"base")} style={{width:"100%",textAlign:"left",background:"transparent",border:"none",padding:"10px",cursor:"pointer"}}>
-              <div style={{color:"#f5ead0",fontSize:"13px",fontWeight:"bold"}}>Mi cancha base {abiertoCancha==="base"?"▾":"▸"}</div>
-              <div style={{color:"#b09050",fontSize:"11px"}}>{resumenCancha(cn.base)}</div>
-            </button>
-            {abiertoCancha==="base"&&<div style={{padding:"0 10px 10px"}}><CanchaEditor cfg={cn.base||{}} onChange={patchBase} mic={micCancha} micKey="cn_base"/></div>}
+          <div style={{color:"#b09050",fontSize:"11px",marginBottom:"10px"}}>Tu cancha es el lugar donde querés que termine la pelota después de ejecutar: tu zona deseada y tu errada deseada. No es lo mismo que el objetivo del tiro. Es la tuya, aunque no sea la que ve el resto. Definila como mejor te represente: con palabras, con una figura, o con las dos.</div>
+          <div style={{background:"#241d0c",border:"1px solid #7a6030",borderRadius:"8px",padding:"10px",marginBottom:"12px"}}>
+            <div style={{color:gold,fontSize:"12px",fontWeight:"bold",marginBottom:"4px"}}>📋 Con esto te vas a encontrar en las tarjetas</div>
+            <div style={{color:"#d8c8a0",fontSize:"12px",lineHeight:"1.5"}}>Antes de cada tiro vas a poder elegir una de tus formas, cargar sus medidas para ese tiro y declarar dónde pensás que va a terminar la pelota. Después del tiro, la app te pregunta si terminó en tu cancha.</div>
           </div>
+          <label style={{...S.lbl,fontSize:"10px"}}>Unidad de medida</label>
+          <div style={{display:"flex",gap:"5px",marginBottom:"12px"}}>
+            {[["yds","Yardas"],["m","Metros"]].map(([uk,ul])=>{const on=(cn.unidad||"yds")===uk;return <button key={uk} onClick={()=>setUnidad(uk)} style={{padding:"6px 12px",borderRadius:"6px",border:"1px solid "+(on?"#C9A84C":"#5a4a20"),background:on?"#3a2e00":"transparent",color:on?"#f5ead0":"#a08850",fontSize:"12px",fontWeight:on?"bold":"normal",cursor:"pointer"}}>{ul}</button>;})}
+          </div>
+          <label style={{...S.lbl,fontSize:"10px"}}>Mis formas</label>
+          <div style={{color:"#b09050",fontSize:"11px",marginBottom:"6px"}}>Habilitá todas las que quieras usar. En cada tiro vas a elegir una y cargar sus medidas.</div>
+          <div style={{display:"flex",gap:"5px",flexWrap:"wrap",marginBottom:"14px"}}>
+            {FORMAS_CANCHA.map(([fk,fl])=>{const on=!!(cn.formas||{})[fk];return <button key={fk} onClick={()=>toggleForma(fk)} style={{padding:"6px 10px",borderRadius:"6px",border:"1px solid "+(on?"#C9A84C":"#5a4a20"),background:on?"#3a2e00":"transparent",color:on?"#f5ead0":"#a08850",fontSize:"12px",fontWeight:on?"bold":"normal",cursor:"pointer"}}>{on?"✓ ":""}{fl}</button>;})}
+          </div>
+          <div style={{color:"#c9b06a",fontSize:"12px",fontWeight:"bold",margin:"0 0 6px"}}>Mi cancha en cada sector</div>
           {SECTORES_CANCHA.map(([id,nombre])=>{
-            const sc=(cn.sectores||{})[id]||{igual:true};
+            const sc=(cn.sectores||{})[id]||{};
             const open=abiertoCancha===id;
             return(
               <div key={id} style={{background:"#1a1610",border:"1px solid "+(open?"#C9A84C":"#3a3020"),borderRadius:"8px",marginBottom:"8px"}}>
                 <button onClick={()=>setAbiertoCancha(open?"":id)} style={{width:"100%",textAlign:"left",background:"transparent",border:"none",padding:"10px",cursor:"pointer"}}>
                   <div style={{color:"#f5ead0",fontSize:"13px",fontWeight:"bold"}}>{nombre} {open?"▾":"▸"}</div>
-                  <div style={{color:"#b09050",fontSize:"11px"}}>{sc.igual!==false?"Igual que mi base":resumenCancha(sc)}</div>
+                  <div style={{color:"#b09050",fontSize:"11px"}}>{resumenSec(sc)}</div>
                 </button>
-                {open&&(
-                  <div style={{padding:"0 10px 10px"}}>
-                    <button onClick={()=>patchSector(id,{igual:sc.igual===false})} style={{display:"block",marginBottom:"10px",padding:"7px 10px",borderRadius:"6px",border:"1px solid "+(sc.igual!==false?"#C9A84C":"#5a4a20"),background:sc.igual!==false?"#3a2e00":"transparent",color:sc.igual!==false?"#f5ead0":"#a08850",fontSize:"12px",cursor:"pointer"}}>{sc.igual!==false?"✓ ":"○ "}En este sector la armo igual que mi base</button>
-                    {sc.igual===false
-                      ?<CanchaEditor cfg={sc} onChange={patch=>patchSector(id,patch)} mic={micCancha} micKey={"cn_"+id}/>
-                      :<div style={{color:"#b09050",fontSize:"11px"}}>{cfgCanchaDefinida(cn.base)?"Usa tu cancha base: "+resumenCancha(cn.base):"Todavía no definiste tu cancha base. Abrí «Mi cancha base» arriba."}</div>}
-                  </div>
-                )}
+                {open&&<div style={{padding:"0 10px 10px"}}>{camposCancha(sc,patch=>patchSector(id,patch),id)}</div>}
               </div>
             );
           })}
@@ -4061,12 +4100,7 @@ function Profile({user,onUpdate}){
                   <button style={{...S.btn("g"),padding:"6px 10px"}} onClick={()=>setAbiertoCancha(open?"":id)}>{open?"▾":"▸"}</button>
                   <button style={{...S.btn("g"),padding:"6px 10px"}} onClick={()=>delOtra(i)}>✕</button>
                 </div>
-                {open&&(
-                  <div style={{padding:"0 10px 10px"}}>
-                    <button onClick={()=>patchOtra(i,{igual:o.igual===false})} style={{display:"block",marginBottom:"10px",padding:"7px 10px",borderRadius:"6px",border:"1px solid "+(o.igual!==false?"#C9A84C":"#5a4a20"),background:o.igual!==false?"#3a2e00":"transparent",color:o.igual!==false?"#f5ead0":"#a08850",fontSize:"12px",cursor:"pointer"}}>{o.igual!==false?"✓ ":"○ "}La armo igual que mi base</button>
-                    {o.igual===false&&<CanchaEditor cfg={o} onChange={patch=>patchOtra(i,patch)} mic={micCancha} micKey={"cn_otra"+i}/>}
-                  </div>
-                )}
+                {open&&<div style={{padding:"0 10px 10px"}}>{camposCancha(o,patch=>patchOtra(i,patch),"otra"+i)}</div>}
               </div>
             );
           })}
