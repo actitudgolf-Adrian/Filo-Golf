@@ -882,7 +882,7 @@ function Auth({onLogin}){
         <div style={{textAlign:"center",marginBottom:"28px"}}>
           <div style={{fontSize:"52px",color:gold}}>φ</div>
           <div style={{fontSize:"13px",letterSpacing:"4px",color:gold,textTransform:"uppercase"}}>Filo Golf</div>
-          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v63a2b</div>
+          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v63b1</div>
         </div>
         <div style={S.card}>
           <div style={{display:"flex",gap:"8px",marginBottom:"16px"}}>
@@ -1124,6 +1124,72 @@ function vueloLabelG(v){
   return aLbl?`${tLbl} · ${aLbl}`:tLbl;
 }
 // ─── TiroGreenDetalle ─────────────────────────────────────────────
+// ─── Mi cancha por tiro (v63b1) ──────────────────────────────────
+function perfilCanchaDe(username){
+  try{const np=lsGet("notas:"+username)||{};return(np.__perfil&&np.__perfil.cancha)||null;}catch(e){return null;}
+}
+const LADOS_CANCHA=["Corta","Larga","Izquierda","Derecha"];
+function canchaBtnStyle(on,L){
+  return{flex:1,padding:"8px",fontSize:"12px",borderRadius:"6px",cursor:"pointer",fontWeight:on?"bold":"normal",
+    background:on?`linear-gradient(135deg,${gold},#a8822a)`:(L?"#e8e0d0":"#2d2720"),
+    color:on?"#1a1612":(L?"#5a3010":"#f5ead0"),
+    border:on?`2px solid ${gold}`:`1px solid ${L?"#c8a84c":"#7a6030"}`};
+}
+function CanchaAntesTiro({t,upd,L,username,sector}){
+  const c=perfilCanchaDe(username)||{};
+  const formas=FORMAS_CANCHA.filter(f=>(c.formas||{})[f[0]]);
+  const sec=(c.sectores||{})[sector]||{};
+  const fSel=t.canchaForma||sec.forma||"";
+  const lbl={fontSize:"11px",color:L?"#7a5010":"#b09050",letterSpacing:"1px",textTransform:"uppercase",display:"block",marginBottom:"4px"};
+  const gris={color:L?"#7a5010":"#9a7840",fontSize:"11px",marginTop:"4px"};
+  return(
+    <div style={{marginBottom:"10px"}}>
+      <label style={lbl}>Mi cancha para este tiro</label>
+      <div style={{display:"flex",gap:"6px"}}>
+        <button style={canchaBtnStyle(t.canchaPrep==="si",L)} onClick={()=>upd("canchaPrep",t.canchaPrep==="si"?"":"si")}>✓ La preparé</button>
+        <button style={canchaBtnStyle(t.canchaPrep==="no",L)} onClick={()=>upd("canchaPrep",t.canchaPrep==="no"?"":"no")}>✗ No la preparé</button>
+      </div>
+      {t.canchaPrep==="si"&&(
+        <div style={{marginTop:"8px"}}>
+          {formas.length>0
+            ?<div>
+              <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+                {formas.map(([fk,fl])=>{const on=fSel===fk;return <button key={fk} style={{...canchaBtnStyle(on,L),flex:"none",padding:"6px 10px"}} onClick={()=>upd("canchaForma",fk)}>{fl}{(sec.forma===fk&&!t.canchaForma)?" ★":""}</button>;})}
+              </div>
+              {sec.forma&&!t.canchaForma&&<div style={gris}>★ tu forma habitual en este sector; tocá otra para cambiarla.</div>}
+            </div>
+            :<div style={gris}>Todavía no habilitaste formas. Podés hacerlo en Perfil → Mi cancha.</div>}
+          {((sec.deseada||"").trim()||(sec.errDes||"").trim())&&(
+            <div style={{...gris,marginTop:"6px",lineHeight:"1.5"}}>
+              {(sec.deseada||"").trim()&&<div><b>Zona deseada:</b> {sec.deseada}</div>}
+              {(sec.errDes||"").trim()&&<div><b>Errada deseada:</b> {sec.errDes}</div>}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+function CanchaDespuesTiro({t,upd,L}){
+  const lbl={fontSize:"11px",color:L?"#7a5010":"#b09050",letterSpacing:"1px",textTransform:"uppercase",display:"block",marginBottom:"4px"};
+  return(
+    <div style={{marginBottom:"10px"}}>
+      <label style={lbl}>¿Terminó en mi cancha?</label>
+      <div style={{display:"flex",gap:"6px"}}>
+        <button style={canchaBtnStyle(t.canchaTermino==="si",L)} onClick={()=>upd("canchaTermino",t.canchaTermino==="si"?"":"si")}>✓ Sí</button>
+        <button style={canchaBtnStyle(t.canchaTermino==="no",L)} onClick={()=>upd("canchaTermino",t.canchaTermino==="no"?"":"no")}>✗ No</button>
+      </div>
+      {t.canchaTermino==="no"&&(
+        <div style={{marginTop:"8px"}}>
+          <label style={{...lbl,fontSize:"10px"}}>¿Hacia dónde se fue? (hasta 2)</label>
+          <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
+            {LADOS_CANCHA.map(l=>{const on=(t.canchaLados||[]).includes(l);return <button key={l} style={{...canchaBtnStyle(on,L),padding:"7px 4px"}} onClick={()=>upd("canchaLados",toggleArr(t.canchaLados,l,2))}>{l}</button>;})}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 function TiroGreenDetalle({t,i,updTiro,updTiroObj,tirosG,upd,lightMode,username,supSugerida}){
   const L=lightMode||false;
   const [openDet,setOpenDet]=useState(false);
@@ -1258,6 +1324,7 @@ function TiroGreenDetalle({t,i,updTiro,updTiroObj,tirosG,upd,lightMode,username,
             </div>
           )}
           {vueloSelector("Vuelo elegido","vueloElegG","vueloElegGSel",1)}
+          <CanchaAntesTiro t={t} upd={(k,v)=>updTiro(i,k,v)} L={L} username={username} sector="green"/>
           <div style={{marginBottom:"8px"}}>
             <GreenZoneSelector label="Zona elegida" value={t.zonaElegG||null} onChange={v=>updTiro(i,"zonaElegG",v)} multi={false} lightMode={L} size="sm"/>
           </div>
@@ -1315,6 +1382,7 @@ function TiroGreenDetalle({t,i,updTiro,updTiroObj,tirosG,upd,lightMode,username,
             </div>
           </div>
           {t.zonaTermG&&vueloSelector("Vuelo obtenido","vueloObtG","vueloObtGSel",2)}
+          <CanchaDespuesTiro t={t} upd={(k,v)=>updTiro(i,k,v)} L={L}/>
           <div>
             <label style={HL.lbl}>Nota mental (opcional)</label>
             <input style={{...HL.inp,fontSize:"12px"}} type="text" placeholder="Lo que pensaste..." value={t.notaG||""} onChange={e=>updTiro(i,"notaG",e.target.value)}/>
@@ -1394,6 +1462,7 @@ function ChipDetalle({t,i,updChip,lightMode,username,frenchPreload}){
             </div>
           </div>
           {/* Zona elegida / errada / terminó */}
+          <CanchaAntesTiro t={t} upd={(k,v)=>updChip(i,k,v)} L={L} username={username} sector="chip"/>
           <div style={{marginBottom:"8px"}}>
             <GreenZoneSelector label="Zona elegida" value={t.zonaElegC||null} onChange={v=>updChip(i,"zonaElegC",v)} multi={false} lightMode={L} size="sm" pinLabel={true}/>
           </div>
@@ -1446,6 +1515,7 @@ function ChipDetalle({t,i,updChip,lightMode,username,frenchPreload}){
               </div>
             </div>
           )}
+          <CanchaDespuesTiro t={t} upd={(k,v)=>updChip(i,k,v)} L={L}/>
           <div>
             <label style={HL.lbl}>Nota mental (opcional)</label>
             <input style={{...HL.inp,fontSize:"12px"}} type="text" placeholder="Lo que pensaste..." value={t.notaC||""} onChange={e=>updChip(i,"notaC",e.target.value)}/>
@@ -1511,6 +1581,7 @@ function BunkerDetalle({t,i,updBunker,lightMode,username}){
             <input style={{...HL.inp,fontSize:"15px",padding:"10px",textAlign:"center"}} type="number" min="0" max="99" placeholder="—" value={t.distBanderaB||""} onChange={e=>updBunker(i,"distBanderaB",e.target.value)}/>
           </div>
           {/* Zona elegida / errada / terminó */}
+          <CanchaAntesTiro t={t} upd={(k,v)=>updBunker(i,k,v)} L={L} username={username} sector="bunker"/>
           <div style={{marginBottom:"8px"}}>
             <GreenZoneSelector label="Zona elegida" value={t.zonaElegB||null} onChange={v=>updBunker(i,"zonaElegB",v)} multi={false} lightMode={L} size="sm" pinLabel={true}/>
           </div>
@@ -1572,6 +1643,7 @@ function BunkerDetalle({t,i,updBunker,lightMode,username}){
               </div>
             </div>
           )}
+          <CanchaDespuesTiro t={t} upd={(k,v)=>updBunker(i,k,v)} L={L}/>
           <div>
             <label style={HL.lbl}>Nota mental (opcional)</label>
             <input style={{...HL.inp,fontSize:"12px"}} type="text" placeholder="Lo que pensaste..." value={t.notaB||""} onChange={e=>updBunker(i,"notaB",e.target.value)}/>
@@ -2450,6 +2522,8 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
                       </div>
                     </div>
 
+                    <CanchaAntesTiro t={t} upd={(k,v)=>updTiroA(i,k,v)} L={L} username={username} sector={t.superficie==="tee"?"tee":t.superficie==="crossbunker"?"cross":"buena"}/>
+
                     {/* Zona elegida — mismas opciones que zona de errada */}
                     <div style={{marginBottom:"10px"}}>
                       <label style={HL.lbl}>Zona elegida <span style={{color:L?"#a07030":"#9a7840",fontWeight:"normal"}}>(hasta 1)</span></label>
@@ -2615,6 +2689,8 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
                         </>
                       )}
                     </div>
+
+                    <CanchaDespuesTiro t={t} upd={(k,v)=>updTiroA(i,k,v)} L={L}/>
 
                     {/* Nota del tiro */}
                     <div>
@@ -4062,7 +4138,7 @@ function Profile({user,onUpdate}){
         </div>
         <div style={{borderTop:"1px solid #5a4a20",paddingTop:"14px",marginBottom:"14px"}}>
           <div style={{color:gold,fontSize:"12px",letterSpacing:"2px",textTransform:"uppercase",marginBottom:"4px"}}>Mi cancha</div>
-          <div style={{color:"#b09050",fontSize:"11px",marginBottom:"10px"}}>Tu cancha es el lugar donde querés que termine la pelota después de ejecutar: tu zona deseada y tu errada deseada. No es lo mismo que el objetivo del tiro. Es la tuya, aunque no sea la que ve el resto. Definila como mejor te represente: con palabras, con una figura, o con las dos.</div>
+          <div style={{color:"#b09050",fontSize:"11px",marginBottom:"10px"}}>Tu cancha es el lugar donde querés que termine la pelota después de ejecutar: tu zona deseada y tu errada deseada. Definila como mejor te represente: con palabras, con una figura, o con las dos.</div>
           <div style={{background:"#241d0c",border:"1px solid #7a6030",borderRadius:"8px",padding:"10px",marginBottom:"12px"}}>
             <div style={{color:gold,fontSize:"12px",fontWeight:"bold",marginBottom:"4px"}}>📋 Con esto te vas a encontrar en las tarjetas</div>
             <div style={{color:"#d8c8a0",fontSize:"12px",lineHeight:"1.5"}}>Antes de cada tiro vas a poder elegir una de tus formas, cargar sus medidas para ese tiro y declarar dónde pensás que va a terminar la pelota. Después del tiro, la app te pregunta si terminó en tu cancha.</div>
