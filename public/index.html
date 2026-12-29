@@ -882,7 +882,7 @@ function Auth({onLogin}){
         <div style={{textAlign:"center",marginBottom:"28px"}}>
           <div style={{fontSize:"52px",color:gold}}>φ</div>
           <div style={{fontSize:"13px",letterSpacing:"4px",color:gold,textTransform:"uppercase"}}>Filo Golf</div>
-          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v63b1b</div>
+          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v63b2</div>
         </div>
         <div style={S.card}>
           <div style={{display:"flex",gap:"8px",marginBottom:"16px"}}>
@@ -1128,7 +1128,6 @@ function vueloLabelG(v){
 function perfilCanchaDe(username){
   try{const np=lsGet("notas:"+username)||{};return(np.__perfil&&np.__perfil.cancha)||null;}catch(e){return null;}
 }
-const LADOS_CANCHA=["Corta","Larga","Izquierda","Derecha"];
 function canchaBtnStyle(on,L){
   return{flex:1,padding:"8px",fontSize:"12px",borderRadius:"6px",cursor:"pointer",fontWeight:on?"bold":"normal",
     background:on?`linear-gradient(135deg,${gold},#a8822a)`:(L?"#e8e0d0":"#2d2720"),
@@ -1165,26 +1164,6 @@ function CanchaAntesTiro({t,upd,L,username,sector}){
               {(sec.errDes||"").trim()&&<div><b>Errada deseada:</b> {sec.errDes}</div>}
             </div>
           )}
-        </div>
-      )}
-    </div>
-  );
-}
-function CanchaDespuesTiro({t,upd,L}){
-  const lbl={fontSize:"11px",color:L?"#7a5010":"#b09050",letterSpacing:"1px",textTransform:"uppercase",display:"block",marginBottom:"4px"};
-  return(
-    <div style={{marginBottom:"10px"}}>
-      <label style={lbl}>¿Terminó en mi cancha?</label>
-      <div style={{display:"flex",gap:"6px"}}>
-        <button style={canchaBtnStyle(t.canchaTermino==="si",L)} onClick={()=>upd("canchaTermino",t.canchaTermino==="si"?"":"si")}>✓ Sí</button>
-        <button style={canchaBtnStyle(t.canchaTermino==="no",L)} onClick={()=>upd("canchaTermino",t.canchaTermino==="no"?"":"no")}>✗ No</button>
-      </div>
-      {t.canchaTermino==="no"&&(
-        <div style={{marginTop:"8px"}}>
-          <label style={{...lbl,fontSize:"10px"}}>¿Hacia dónde se fue? (hasta 2)</label>
-          <div style={{display:"flex",gap:"5px",flexWrap:"wrap"}}>
-            {LADOS_CANCHA.map(l=>{const on=(t.canchaLados||[]).includes(l);return <button key={l} style={{...canchaBtnStyle(on,L),padding:"7px 4px"}} onClick={()=>upd("canchaLados",toggleArr(t.canchaLados,l,2))}>{l}</button>;})}
-          </div>
         </div>
       )}
     </div>
@@ -1382,7 +1361,6 @@ function TiroGreenDetalle({t,i,updTiro,updTiroObj,tirosG,upd,lightMode,username,
             </div>
           </div>
           {t.zonaTermG&&vueloSelector("Vuelo obtenido","vueloObtG","vueloObtGSel",2)}
-          <CanchaDespuesTiro t={t} upd={(k,v)=>updTiro(i,k,v)} L={L}/>
           <div>
             <label style={HL.lbl}>Nota mental (opcional)</label>
             <input style={{...HL.inp,fontSize:"12px"}} type="text" placeholder="Lo que pensaste..." value={t.notaG||""} onChange={e=>updTiro(i,"notaG",e.target.value)}/>
@@ -1404,7 +1382,7 @@ function ChipDetalle({t,i,updChip,lightMode,username,frenchPreload}){
   const ASIENTO_CHIP=["Hundida en pasto","Bien asentada","Colgada","Pasto a favor","Pasto en contra","Pasto neutro","Divot"];
   const FRENCH_POS=["Frontal","Lateral izq","Lateral der","Trasero"];
   const FRENCH_PASTO=["Normal","A favor","En contra","Sin pasto"];
-  const ZONA_ND_CHIP=["Corto","Largo","Búnker","Agua","OB","Injugable"];
+  const ZONA_ND_CHIP=["Corto","Largo","Lateral izq","Lateral der","Búnker","Agua","OB","Injugable"];
   // Selección única para asiento
   function setAsiento(val){updChip(i,"asientoC",(t.asientoC||""===val)?"":val);}
   // French precargado si viene de zona errada del tiro al green
@@ -1515,7 +1493,6 @@ function ChipDetalle({t,i,updChip,lightMode,username,frenchPreload}){
               </div>
             </div>
           )}
-          <CanchaDespuesTiro t={t} upd={(k,v)=>updChip(i,k,v)} L={L}/>
           <div>
             <label style={HL.lbl}>Nota mental (opcional)</label>
             <input style={{...HL.inp,fontSize:"12px"}} type="text" placeholder="Lo que pensaste..." value={t.notaC||""} onChange={e=>updChip(i,"notaC",e.target.value)}/>
@@ -1537,7 +1514,7 @@ function BunkerDetalle({t,i,updBunker,lightMode,username}){
   };
   const ASIENTO_BNK=["Normal","Enterrada","Mucha arena suelta","Duro y seco","Húmedo","Otro"];
   const ZONAS_FUERA_BNK=["Zona chip","Búnker opuesto","Fairway centro","Fairway izq","Fairway der","Rough izq","Rough der"];
-  const ZONA_ND_BNK=[...ZONAS_FUERA_BNK,"Corto","Largo","Búnker","Agua","OB","Injugable"];
+  const ZONA_ND_BNK=[...ZONAS_FUERA_BNK,"Corto","Largo","Lateral izq","Lateral der","Búnker","Agua","OB","Injugable"];
   function togAsiento(val){
     const cur=t.asientoB||[];
     updBunker(i,"asientoB",cur.includes(val)?cur.filter(x=>x!==val):[...cur,val].slice(0,2));
@@ -1643,7 +1620,6 @@ function BunkerDetalle({t,i,updBunker,lightMode,username}){
               </div>
             </div>
           )}
-          <CanchaDespuesTiro t={t} upd={(k,v)=>updBunker(i,k,v)} L={L}/>
           <div>
             <label style={HL.lbl}>Nota mental (opcional)</label>
             <input style={{...HL.inp,fontSize:"12px"}} type="text" placeholder="Lo que pensaste..." value={t.notaB||""} onChange={e=>updBunker(i,"notaB",e.target.value)}/>
@@ -2689,8 +2665,6 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
                         </>
                       )}
                     </div>
-
-                    <CanchaDespuesTiro t={t} upd={(k,v)=>updTiroA(i,k,v)} L={L}/>
 
                     {/* Nota del tiro */}
                     <div>
