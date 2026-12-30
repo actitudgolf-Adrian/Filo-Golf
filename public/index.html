@@ -882,7 +882,7 @@ function Auth({onLogin}){
         <div style={{textAlign:"center",marginBottom:"28px"}}>
           <div style={{fontSize:"52px",color:gold}}>φ</div>
           <div style={{fontSize:"13px",letterSpacing:"4px",color:gold,textTransform:"uppercase"}}>Filo Golf</div>
-          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v63b2b</div>
+          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v63b3a</div>
         </div>
         <div style={S.card}>
           <div style={{display:"flex",gap:"8px",marginBottom:"16px"}}>
@@ -1134,13 +1134,18 @@ function canchaBtnStyle(on,L){
     color:on?"#1a1612":(L?"#5a3010":"#f5ead0"),
     border:on?`2px solid ${gold}`:`1px solid ${L?"#c8a84c":"#7a6030"}`};
 }
-function CanchaAntesTiro({t,upd,L,username,sector}){
+function CanchaAntesTiro({t,upd,L,username,sector,medidas}){
   const c=perfilCanchaDe(username)||{};
   const formas=FORMAS_CANCHA.filter(f=>(c.formas||{})[f[0]]);
   const sec=(c.sectores||{})[sector]||{};
   const fSel=t.canchaForma||sec.forma||"";
   const lbl={fontSize:"11px",color:L?"#7a5010":"#b09050",letterSpacing:"1px",textTransform:"uppercase",display:"block",marginBottom:"4px"};
   const gris={color:L?"#7a5010":"#9a7840",fontSize:"11px",marginTop:"4px"};
+  const uTxt=c.unidad==="m"?"metros":"yardas";
+  const inpM={background:L?"#fff9f0":"#2a2318",border:`2px solid ${L?"#c8a84c":"#7a6030"}`,borderRadius:"4px",color:L?"#1a1200":"#f5ead0",padding:"9px 11px",fontSize:"14px",width:"100%",boxSizing:"border-box",outline:"none",textAlign:"center"};
+  const lblM={fontSize:"10px",color:L?"#7a5010":"#b09050",letterSpacing:"1px",textTransform:"uppercase",display:"block",marginBottom:"3px"};
+  const campoM=(k,tit)=>(<div><label style={lblM}>{tit}</label><input style={inpM} type="number" inputMode="decimal" placeholder="—" value={t[k]||""} onChange={e=>upd(k,e.target.value)}/></div>);
+  const minMaxMal=t.canchaDistMin&&t.canchaDistMax&&parseFloat(t.canchaDistMin)>parseFloat(t.canchaDistMax);
   return(
     <div style={{marginBottom:"10px"}}>
       <label style={lbl}>Mi cancha para este tiro</label>
@@ -1158,6 +1163,18 @@ function CanchaAntesTiro({t,upd,L,username,sector}){
               {sec.forma&&!t.canchaForma&&<div style={gris}>★ tu forma habitual en este sector; tocá otra para cambiarla.</div>}
             </div>
             :<div style={gris}>Todavía no habilitaste formas. Podés hacerlo en Perfil → Mi cancha.</div>}
+          {medidas&&(
+            <div style={{marginTop:"10px"}}>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"8px"}}>
+                {campoM("canchaDistMin","Distancia mínima ("+uTxt+")")}
+                {campoM("canchaDistMax","Distancia máxima ("+uTxt+")")}
+                {campoM("canchaIzq","A la izquierda del centro")}
+                {campoM("canchaDer","A la derecha del centro")}
+              </div>
+              {minMaxMal&&<div style={{fontSize:"11px",color:"#cf4040",marginTop:"4px"}}>⚠ La distancia mínima es mayor que la máxima</div>}
+              <div style={gris}>Medidas en {uTxt}. El centro es la línea hacia tu objetivo.</div>
+            </div>
+          )}
           {((sec.deseada||"").trim()||(sec.errDes||"").trim())&&(
             <div style={{...gris,marginTop:"6px",lineHeight:"1.5"}}>
               {(sec.deseada||"").trim()&&<div><b>Zona deseada:</b> {sec.deseada}</div>}
@@ -2499,7 +2516,7 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
                       </div>
                     </div>
 
-                    <CanchaAntesTiro t={t} upd={(k,v)=>updTiroA(i,k,v)} L={L} username={username} sector={t.superficie==="tee"?"tee":t.superficie==="crossbunker"?"cross":"buena"}/>
+                    <CanchaAntesTiro t={t} upd={(k,v)=>updTiroA(i,k,v)} L={L} username={username} sector={t.superficie==="tee"?"tee":t.superficie==="crossbunker"?"cross":"buena"} medidas={true}/>
 
                     {/* Zona elegida — mismas opciones que zona de errada */}
                     <div style={{marginBottom:"10px"}}>
