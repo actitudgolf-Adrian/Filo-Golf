@@ -882,7 +882,7 @@ function Auth({onLogin}){
         <div style={{textAlign:"center",marginBottom:"28px"}}>
           <div style={{fontSize:"52px",color:gold}}>φ</div>
           <div style={{fontSize:"13px",letterSpacing:"4px",color:gold,textTransform:"uppercase"}}>Filo Golf</div>
-          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v63b2</div>
+          <div style={{fontSize:"9px",color:"#b09050",letterSpacing:"2px",marginTop:"3px"}}>por Filo Coach · v63b2b</div>
         </div>
         <div style={S.card}>
           <div style={{display:"flex",gap:"8px",marginBottom:"16px"}}>
@@ -2236,7 +2236,7 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
           const nt=[...tiros];nt[i]={...nt[i],[k]:v};
           // Si el jugador cambia el resultado de este tiro, la corrección manual de superficie queda sin efecto
           if(["zonaTerm","zonaEleg","zonaErradaFinal","zonaErrada","ndConPen","ndSinPen"].includes(k)&&nt[i].supResultado){const{supResultado,...resto}=nt[i];nt[i]=resto;}
-          upd("tirosAvance",nt);
+          const patchA={tirosAvance:nt};
           // Recalcular superficie sugerida para tiro al green cuando cambia algo relevante
           const camposRel=["zonaTerm","zonaEleg","zonaErradaFinal","zonaErrada","ndConPen","ndSinPen"];
           // Recalc sup sugerida para tiro al green cuando cambia algo relevante
@@ -2277,10 +2277,11 @@ function HoleCard({hole,data,onChange:onChangeRaw,readonly,lightMode,username}){
               if(!tG0.supGreen||tG0.supGreen===tG0.supGreenSugerida){
                 const newTirosG=[...tirosG];
                 newTirosG[0]={...tG0,supGreen:nuevaSup,supGreenSugerida:nuevaSup};
-                upd("tirosGreen",newTirosG);
+                patchA.tirosGreen=newTirosG;
               }
             }
           }
+          onChange({...d,...patchA});
         }
         function toggleArr(arr,val,max){
           if(arr.includes(val)) return arr.filter(x=>x!==val);
@@ -3033,7 +3034,12 @@ function NewRound({user,onSave,onCancel,editRound}){
         if(t.resultado==="chip"){
           if(!((hd.chipsDetalle||[]).length>0))
             avisos.push(`Hoyo ${h} tiro ${i+1}: resultado chip — falta completar el contador de chips`);
-          if((hd.bunkersDetalle||[]).length>0)
+          // Si algún chip terminó en búnker, es normal que haya datos de búnker
+          const esBunk=z=>/b[uú]nk/i.test(String(z||""));
+          const chipTerminoEnBunker=(hd.chipsDetalle||[]).some(c=>esBunk(c.ndDondeC)||esBunk(c.zonaErradaFinalC)||(c.ndDondeGridC||[]).some(esBunk)||(c.zonaTermC==="elegida"&&esBunk(c.zonaElegC)));
+          if(chipTerminoEnBunker&&!((hd.bunkersDetalle||[]).length>0))
+            avisos.push(`Hoyo ${h}: el chip terminó en búnker — falta completar el contador de búnker`);
+          if(!chipTerminoEnBunker&&(hd.bunkersDetalle||[]).length>0)
             avisos.push(`Hoyo ${h} tiro ${i+1}: resultado chip pero el contador de búnker tiene datos — ¿confundiste?`);
         }
         if(t.resultado==="bunker"){
